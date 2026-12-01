@@ -1,0 +1,2972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocShrink — Compress, Trim, Split &amp; Merge PDFs and eBooks</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .drop-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+    .page-tile {
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .page-tile:hover {
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <div class="max-w-4xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="minimize-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">DocShrink</h1>
+          <p class="text-sm text-slate-500">Compress, trim, split &amp; merge — PDFs, eBooks &amp; documents, 100% local</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <!-- Workspace Mode Switch -->
+        <div class="inline-flex rounded-xl bg-slate-200/80 p-1">
+          <button
+            id="tabSingleBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition-all"
+          >
+            Single File
+          </button>
+          <button
+            id="tabBatchBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all"
+          >
+            Batch Queue
+          </button>
+        </div>
+        <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>100% local</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Inline Status Banner -->
+    <div id="statusBanner" class="hidden mb-5 rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between gap-3 border">
+      <div class="flex items-center gap-2.5">
+        <i id="statusIcon" data-lucide="info" class="w-4 h-4 shrink-0"></i>
+        <span id="statusText"></span>
+      </div>
+      <button id="dismissStatusBtn" type="button" class="text-xs opacity-70 hover:opacity-100 px-2 py-1 rounded">
+        Dismiss
+      </button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SINGLE FILE VIEW                                                      -->
+    <!-- ===================================================================== -->
+    <div id="singleModeContainer">
+      <!-- Upload Section -->
+      <section id="uploadSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+        <div
+          id="dropZone"
+          class="border-2 border-dashed border-slate-300 rounded-xl p-8 sm:p-10 text-center transition-colors cursor-pointer hover:border-indigo-400 hover:bg-slate-50/70"
+        >
+          <div class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+            <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-base sm:text-lg font-semibold text-slate-900 mb-1">Drop any document, book, image, or multiple files here</h2>
+          <p class="text-sm text-slate-500 mb-4">Supports <strong>PDF</strong>, <strong>EPUB</strong>, <strong>DOCX</strong>, <strong>PPTX</strong>, <strong>XLSX</strong>, <strong>JPG/PNG/WebP</strong>, and <strong>any other file</strong>. Drop 2+ files to open Batch Queue automatically.</p>
+
+          <input id="fileInput" type="file" multiple class="hidden" />
+
+          <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 mt-5">
+            <button
+              id="browseBtn"
+              type="button"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 active:bg-indigo-800 transition-colors shadow-sm"
+            >
+              <i data-lucide="folder-open" class="w-4 h-4"></i>
+              Choose Any File
+            </button>
+            <button
+              id="sampleBtn"
+              type="button"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-700 text-sm font-semibold border border-slate-300 hover:bg-slate-50 transition-colors"
+            >
+              <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+              Try Image-Heavy Sample PDF
+            </button>
+            <button
+              id="sampleEpubBtn"
+              type="button"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-700 text-sm font-semibold border border-slate-300 hover:bg-slate-50 transition-colors"
+            >
+              <i data-lucide="book-open" class="w-4 h-4 text-emerald-600"></i>
+              Try Sample EPUB Book
+            </button>
+          </div>
+        </div>
+
+        <!-- 5-Step Completion Strip -->
+        <div class="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs text-slate-600">
+          <div class="flex items-start gap-2 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+            <span class="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center shrink-0">✓</span>
+            <div>
+              <p class="font-semibold text-slate-900">1. Page Remover</p>
+              <p class="text-slate-600 mt-0.5">Delete pages.</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+            <span class="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center shrink-0">✓</span>
+            <div>
+              <p class="font-semibold text-slate-900">2. Large PDFs</p>
+              <p class="text-slate-600 mt-0.5">350 MB+ streamed.</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+            <span class="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center shrink-0">✓</span>
+            <div>
+              <p class="font-semibold text-slate-900">3. All Formats</p>
+              <p class="text-slate-600 mt-0.5">EPUB, Office, ZIP.</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+            <span class="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center shrink-0">✓</span>
+            <div>
+              <p class="font-semibold text-slate-900">4. Smart Polish</p>
+              <p class="text-slate-600 mt-0.5">Previews &amp; Target MB.</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
+            <span class="w-5 h-5 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center shrink-0">5</span>
+            <div>
+              <p class="font-semibold text-slate-900">5. Pro Tools</p>
+              <p class="text-slate-600 mt-0.5">Rotate, reorder, trim, split &amp; merge.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Single File Workspace Section -->
+      <section id="workspaceSection" class="hidden space-y-5">
+        <!-- File Info Summary -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div class="flex items-start gap-3 min-w-0">
+              <div id="fileTypeIconBox" class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <i data-lucide="file-text" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 id="fileNameDisplay" class="font-semibold text-slate-900 truncate">document.pdf</h2>
+                  <span id="formatBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                    PDF
+                  </span>
+                  <span id="largeFileBadge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                    Large File Mode Active
+                  </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1">
+                  <span>Original size: <strong id="originalSizeDisplay" class="text-slate-800">0 KB</strong></span>
+                  <span id="unitStatsWrap" class="contents">
+                    <span>•</span>
+                    <span id="unitTotalLabel">Total pages:</span> <strong id="totalPagesDisplay" class="text-slate-800">0</strong>
+                    <span>•</span>
+                    <span>Keeping: <strong id="keptPagesDisplay" class="text-emerald-700">0</strong></span>
+                    <span>•</span>
+                    <span>Removing: <strong id="removedPagesDisplay" class="text-rose-600">0</strong></span>
+                  </span>
+                  <span id="extraMetaDisplay" class="hidden text-slate-600"></span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              id="changeFileBtn"
+              type="button"
+              class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors shrink-0"
+            >
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              Load Another File
+            </button>
+          </div>
+
+          <div id="largeFileNote" class="hidden mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
+            <i data-lucide="cpu" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
+            <p>
+              <strong>Streamed Memory Mode:</strong> Your file is large, so DocShrink processes one page or image at a time and frees memory right away. Visual page thumbnails default to off above 100 MB to save RAM, and you can toggle them on anytime.
+            </p>
+          </div>
+          <div id="denseBookNote" class="hidden mt-3 p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 flex items-start gap-2.5">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+            <p id="denseBookText"></p>
+          </div>
+        </div>
+
+        <!-- Compression Settings Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <div>
+              <h3 id="compressionTitle" class="text-base font-semibold text-slate-900">Compression Engine</h3>
+              <p id="compressionSubtitle" class="text-xs text-slate-500 mt-0.5">Choose deep visual compression to shrink big files or fast lossless trim.</p>
+            </div>
+            <div id="pdfModeToggleWrap" class="inline-flex rounded-xl bg-slate-100 p-1 self-start sm:self-auto">
+              <button
+                id="modeDeepBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition-all"
+              >
+                Deep Compress
+              </button>
+              <button
+                id="modeTrimBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all"
+              >
+                Fast Trim Only
+              </button>
+            </div>
+          </div>
+
+          <div id="deepControls" class="space-y-4">
+            <!-- Target Size (MB) Auto-Tuner -->
+            <div id="targetSizeWrap" class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p class="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                    <i data-lucide="target" class="w-3.5 h-3.5 text-indigo-600"></i>
+                    Target File Size Helper (Auto-Tuner)
+                  </p>
+                  <p class="text-[11px] text-indigo-800/80 mt-0.5">Enter your goal (e.g. 7 MB) — DocShrink samples real pages and picks the sharpest settings that fit.</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <div class="relative">
+                    <input
+                      id="targetMbInput"
+                      type="number"
+                      min="0.1"
+                      max="1000"
+                      step="0.1"
+                      placeholder="e.g. 7"
+                      class="w-24 pl-3 pr-9 py-1.5 rounded-lg border border-indigo-300 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">MB</span>
+                  </div>
+                  <button
+                    id="autoTuneBtn"
+                    type="button"
+                    class="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                  >
+                    Auto-Tune
+                  </button>
+                </div>
+              </div>
+              <p id="autoTuneResult" class="hidden mt-2 text-[11px] font-medium text-indigo-900 bg-white/80 px-2.5 py-1.5 rounded-lg border border-indigo-100"></p>
+            </div>
+
+            <!-- Presets -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button
+                id="presetStrongBtn"
+                type="button"
+                data-preset="strong"
+                class="preset-btn text-left p-3 rounded-xl border border-slate-200 hover:border-indigo-300 transition-colors"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-900">Strong (Smallest)</span>
+                  <span class="text-[11px] font-medium text-indigo-600">Max Shrink</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">Best for 30 MB → ~6 MB or huge 350 MB scans.</p>
+              </button>
+
+              <button
+                id="presetBalancedBtn"
+                type="button"
+                data-preset="balanced"
+                class="preset-btn text-left p-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 transition-colors"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-indigo-900">Balanced</span>
+                  <span class="text-[11px] font-medium text-indigo-700">Recommended</span>
+                </div>
+                <p class="text-[11px] text-slate-600 mt-1">Sharp reading quality with major size savings.</p>
+              </button>
+
+              <button
+                id="presetLightBtn"
+                type="button"
+                data-preset="light"
+                class="preset-btn text-left p-3 rounded-xl border border-slate-200 hover:border-indigo-300 transition-colors"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-900">Light (Crisp)</span>
+                  <span class="text-[11px] font-medium text-indigo-600">High Detail</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">Keeps fine charts, photos &amp; small text sharp.</p>
+              </button>
+            </div>
+
+            <!-- Fine-Tune Sliders -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div class="flex items-center justify-between text-xs mb-2">
+                  <label for="qualitySlider" class="font-semibold text-slate-700">Image Quality</label>
+                  <span id="qualityValue" class="font-bold text-indigo-700">62%</span>
+                </div>
+                <input
+                  id="qualitySlider"
+                  type="range"
+                  min="25"
+                  max="92"
+                  step="1"
+                  value="62"
+                  class="w-full accent-indigo-600 cursor-pointer"
+                />
+                <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                  <span>Smaller file (25%)</span>
+                  <span>Sharper (92%)</span>
+                </div>
+              </div>
+
+              <div id="dpiControlWrap" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div class="flex items-center justify-between text-xs mb-2">
+                  <label for="dpiSlider" class="font-semibold text-slate-700">Page Resolution (DPI)</label>
+                  <span id="dpiValue" class="font-bold text-indigo-700">120 DPI</span>
+                </div>
+                <input
+                  id="dpiSlider"
+                  type="range"
+                  min="72"
+                  max="180"
+                  step="6"
+                  value="120"
+                  class="w-full accent-indigo-600 cursor-pointer"
+                />
+                <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                  <span>72 DPI (Screen)</span>
+                  <span>180 DPI (Print-ready)</span>
+                </div>
+              </div>
+
+              <div id="maxWidthControlWrap" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div class="flex items-center justify-between text-xs mb-2">
+                  <label for="maxWidthSlider" class="font-semibold text-slate-700">Max Image Width</label>
+                  <span id="maxWidthValue" class="font-bold text-indigo-700">1400 px</span>
+                </div>
+                <input
+                  id="maxWidthSlider"
+                  type="range"
+                  min="600"
+                  max="2400"
+                  step="100"
+                  value="1400"
+                  class="w-full accent-indigo-600 cursor-pointer"
+                />
+                <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                  <span>600 px (Compact)</span>
+                  <span>2400 px (Large)</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="imageFormatWrap" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <p class="text-xs font-semibold text-slate-800">Output Image Format</p>
+                <p class="text-[11px] text-slate-500">WebP and JPEG give the biggest size reduction.</p>
+              </div>
+              <select id="imageFormatSelect" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="image/jpeg">JPEG (.jpg) — Most compatible</option>
+                <option value="image/webp">WebP (.webp) — Smallest modern format</option>
+                <option value="image/png">PNG (.png) — Lossless</option>
+              </select>
+            </div>
+
+            <label id="sizeGuardWrap" class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 cursor-pointer hover:bg-emerald-50 transition-colors">
+              <div>
+                <p class="text-xs font-semibold text-emerald-950">Smart Size Guard (Never Inflate eBooks/PDFs)</p>
+                <p class="text-[11px] text-emerald-800/80 mt-0.5">Automatically caps each page below your original average size and falls back to lossless copy if rasterizing would bloat the file.</p>
+              </div>
+              <input id="sizeGuardToggle" type="checkbox" checked class="w-4 h-4 accent-emerald-600 rounded cursor-pointer shrink-0" />
+            </label>
+
+            <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer hover:bg-slate-100/70 transition-colors">
+              <div>
+                <p class="text-xs font-semibold text-slate-800">Convert images/pages to Grayscale (Black &amp; White)</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Often cuts scanned books and documents by an extra 25–40%.</p>
+              </div>
+              <input id="grayscaleToggle" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer shrink-0" />
+            </label>
+          </div>
+
+          <div id="deepRasterNote" class="hidden mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+            <strong>Please note:</strong> Deep Compress rebuilds each page as an image — the file gets much smaller, but text is no longer selectable/searchable and links/bookmarks are dropped. Use <strong>Fast Trim Only</strong> when you only want to remove, trim, split, rotate or reorder pages — it keeps text, links and quality exactly as they are.
+          </div>
+          <div id="trimModeNote" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+            <strong>Fast Trim Only</strong> copies your kept pages directly without re-rendering images. Text stays selectable, rotations &amp; new page order are preserved, and processing is instant.
+          </div>
+
+          <div id="genericZipNote" class="hidden p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs text-indigo-900">
+            <strong>Universal ZIP Compression (Level 9):</strong> Packs this file using maximum lossless DEFLATE compression into a standard <code class="px-1 py-0.5 rounded bg-white">.zip</code> archive that opens on any phone or computer.
+          </div>
+        </div>
+
+        <!-- Page / Chapter / Slide Selection + Rotate & Reorder Card -->
+        <div id="selectorCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <div>
+              <h3 id="selectorTitle" class="text-base font-semibold text-slate-900">Select pages to remove, rotate, or reorder</h3>
+              <p id="selectorSubtitle" class="text-xs text-slate-500 mt-0.5">Click a card to mark for removal, use ↻ to rotate 90°, or ← / → to reorder.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label id="thumbToggleWrap" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200 cursor-pointer">
+                <input id="showThumbsToggle" type="checkbox" checked class="w-3.5 h-3.5 accent-indigo-600 rounded cursor-pointer" />
+                <span>Visual Previews</span>
+              </label>
+              <button
+                id="resetOrderBtn"
+                type="button"
+                class="hidden px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+              >
+                Reset Order
+              </button>
+              <button
+                id="keepAllBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+              >
+                Keep All
+              </button>
+              <button
+                id="invertSelectionBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+              >
+                Invert Selection
+              </button>
+              <button id="selectOddBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Remove Odd</button>
+              <button id="selectEvenBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Remove Even</button>
+              <button id="rotateAllBtn" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors">Rotate All 90°</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2 mb-5">
+            <input
+              id="rangeInput"
+              type="text"
+              placeholder="Items to remove, e.g. 1, 3-5"
+              class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            />
+            <button
+              id="applyRangeBtn"
+              type="button"
+              class="px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-medium hover:bg-slate-900 transition-colors shrink-0"
+            >
+              Mark Range for Removal
+            </button>
+          </div>
+
+          <!-- NEW (v6): Trim to Keep Range - the main eBook trimming tool -->
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <div class="flex-1">
+              <p class="text-xs font-bold text-emerald-950">✂️ Trim Book — Keep Only This Range</p>
+              <p class="text-[11px] text-emerald-800/80 mt-0.5">Example: keep pages 10–80 of a 300-page book. Everything outside is removed in the output.</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <input id="trimFromInput" type="number" min="1" placeholder="From" class="w-20 px-2.5 py-2 rounded-lg border border-emerald-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <span class="text-xs text-emerald-700 font-bold">to</span>
+              <input id="trimToInput" type="number" min="1" placeholder="To" class="w-20 px-2.5 py-2 rounded-lg border border-emerald-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button id="applyTrimBtn" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors">Trim to Range</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 mb-4">
+            <input id="pageFilterInput" type="text" placeholder="Filter pages / chapters… (e.g. 12 or appendix)" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <span id="pageFilterCount" class="text-[11px] text-slate-400 shrink-0"></span>
+          </div>
+
+          <div id="pageGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 max-h-[26rem] overflow-y-auto pr-1">
+            <!-- Rendered by JavaScript -->
+          </div>
+        </div>
+
+        <div id="noRemovalNote" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 text-xs text-slate-600 flex items-start gap-2.5">
+          <i data-lucide="info" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+          <p id="noRemovalText"></p>
+        </div>
+
+        <!-- Action & Progress Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div id="progressPanel" class="hidden mb-5 p-4 rounded-xl bg-indigo-50 border border-indigo-200 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span id="progressLabel" class="font-semibold text-indigo-900">Preparing file...</span>
+              <span id="progressStats" class="font-medium text-indigo-700">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-indigo-100 rounded-full overflow-hidden">
+              <div id="progressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-150" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-indigo-700">
+              <span id="progressSizeHint">Processing locally in your browser...</span>
+              <button
+                id="cancelJobBtn"
+                type="button"
+                class="px-2.5 py-1 rounded-lg bg-white border border-indigo-300 text-indigo-800 font-semibold hover:bg-indigo-100 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+
+          <div id="pdfOutputWrap" class="hidden mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+              <label for="outputModeSelect" class="text-xs font-semibold text-slate-700 shrink-0">Output</label>
+              <select id="outputModeSelect" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="single">One file — all kept pages together</option>
+                <option value="split-pages">Split — one PDF per page (.zip)</option>
+                <option value="split-chunks">Split — chunks of pages (.zip)</option>
+              </select>
+              <div id="chunkSizeWrap" class="hidden items-center gap-2">
+                <label for="chunkSizeInput" class="text-xs text-slate-600">Pages per chunk</label>
+                <input id="chunkSizeInput" type="number" min="1" max="500" value="50" class="w-20 px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+              <label for="pdfTitleInput" class="text-xs font-semibold text-slate-700 shrink-0">PDF Title (optional)</label>
+              <input id="pdfTitleInput" type="text" maxlength="200" placeholder="Title saved inside the output PDF" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <p class="text-[11px] text-slate-500">Split uses the Fast Trim engine (lossless, text stays selectable). Splitting a trimmed book is the fastest way to make chapter-wise files.</p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p id="actionHint" class="text-xs text-slate-500">
+              Ready to compress and download your file.
+            </p>
+            <button
+              id="buildPdfBtn"
+              type="button"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span id="buildPdfBtnText">Compress &amp; Download</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Result Comparison Card -->
+        <div id="resultCard" class="hidden bg-white rounded-2xl border border-emerald-200 shadow-sm p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <i data-lucide="check" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-semibold text-slate-900">Your compressed file is ready</h3>
+                <p id="resultFilename" class="text-xs text-slate-500">compressed-file</p>
+              </div>
+            </div>
+            <button
+              id="downloadAgainBtn"
+              type="button"
+              class="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors"
+            >
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Download Again
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="text-xs text-slate-500">Original Size</p>
+              <p id="resultOriginalSize" class="text-lg font-bold text-slate-900 mt-0.5">0 KB</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+              <p class="text-xs text-emerald-700">New Size</p>
+              <p id="resultNewSize" class="text-lg font-bold text-emerald-800 mt-0.5">0 KB</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200">
+              <p class="text-xs text-indigo-700">Space Saved</p>
+              <p id="resultSaved" class="text-lg font-bold text-indigo-800 mt-0.5">0%</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- BATCH QUEUE VIEW (Step 5)                                             -->
+    <!-- ===================================================================== -->
+    <div id="batchModeContainer" class="hidden space-y-5">
+      <!-- Batch Drop Zone -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div
+          id="batchDropZone"
+          class="border-2 border-dashed border-slate-300 rounded-xl p-6 sm:p-8 text-center transition-colors cursor-pointer hover:border-indigo-400 hover:bg-slate-50/70"
+        >
+          <div class="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+          </div>
+          <h2 class="text-base font-semibold text-slate-900 mb-1">Batch Queue — Add multiple files at once</h2>
+          <p class="text-xs text-slate-500 mb-4">Mix PDFs, EPUBs, Word/PowerPoint/Excel docs, images, or any file. Everything is compressed one by one and bundled into one <code>.zip</code>.</p>
+          <input id="batchFileInput" type="file" multiple class="hidden" />
+          <button
+            id="batchBrowseBtn"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition-colors"
+          >
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Add Files to Queue
+          </button>
+        </div>
+      </section>
+
+      <!-- Batch Preset & Options -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Batch Compression Level</h3>
+            <p class="text-xs text-slate-500">Applied to every file in your queue.</p>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <input id="batchGrayscaleToggle" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer" />
+            <span>Grayscale (B&amp;W)</span>
+          </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <button type="button" data-batch-preset="strong" class="batch-preset-btn text-left p-3 rounded-xl border border-slate-200 hover:border-indigo-300 transition-colors">
+            <p class="text-xs font-bold text-slate-900">Strong (Smallest)</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">96 DPI • 45% quality • 1000 px</p>
+          </button>
+          <button type="button" data-batch-preset="balanced" class="batch-preset-btn text-left p-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 transition-colors">
+            <p class="text-xs font-bold text-indigo-900">Balanced (Recommended)</p>
+            <p class="text-[11px] text-slate-600 mt-0.5">120 DPI • 62% quality • 1400 px</p>
+          </button>
+          <button type="button" data-batch-preset="light" class="batch-preset-btn text-left p-3 rounded-xl border border-slate-200 hover:border-indigo-300 transition-colors">
+            <p class="text-xs font-bold text-slate-900">Light (Crisp)</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">150 DPI • 78% quality • 1920 px</p>
+          </button>
+        </div>
+      </section>
+
+      <!-- Batch Queue List -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <h3 class="text-sm font-semibold text-slate-900">
+            Queued Files (<span id="batchCountDisplay">0</span>)
+          </h3>
+          <button
+            id="batchClearBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+          >
+            Clear Queue
+          </button>
+        </div>
+
+        <div id="batchList" class="space-y-2 max-h-80 overflow-y-auto">
+          <p class="text-xs text-slate-400 text-center py-6">No files in the queue yet. Add files above to get started.</p>
+        </div>
+
+        <!-- Batch Progress -->
+        <div id="batchProgressPanel" class="hidden mt-4 p-4 rounded-xl bg-indigo-50 border border-indigo-200 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span id="batchProgressLabel" class="font-semibold text-indigo-900">Compressing queue...</span>
+            <div class="flex items-center gap-2">
+              <span id="batchProgressPct" class="font-bold text-indigo-700">0%</span>
+              <button id="batchCancelBtn" type="button" class="px-2 py-0.5 rounded bg-white border border-indigo-300 text-indigo-800 font-semibold hover:bg-indigo-100">Cancel</button>
+            </div>
+          </div>
+          <div class="w-full h-2.5 bg-indigo-100 rounded-full overflow-hidden">
+            <div id="batchProgressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <p id="batchSummaryHint" class="text-xs text-slate-500">Total queued size: 0 KB</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="batchDownloadAgainBtn"
+              type="button"
+              class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors"
+            >
+              Download Batch ZIP Again
+            </button>
+            <button
+              id="batchMergeBtn"
+              type="button"
+              disabled
+              class="px-4 py-2.5 rounded-xl bg-white border border-indigo-300 text-indigo-700 text-xs font-semibold hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              Merge PDFs in Queue into One
+            </button>
+            <button
+              id="batchRunBtn"
+              type="button"
+              disabled
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              <i data-lucide="archive" class="w-4 h-4"></i>
+              <span id="batchRunBtnText">Compress All &amp; Download ZIP</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // =========================================================================
+    // 1. APP STATE
+    // =========================================================================
+    const PRESETS = {
+      strong:   { dpi: 96,  quality: 45, maxWidth: 1000 },
+      balanced: { dpi: 120, quality: 62, maxWidth: 1400 },
+      light:    { dpi: 150, quality: 78, maxWidth: 1920 }
+    };
+
+    const state = {
+      workspaceTab: 'single',  // 'single' | 'batch'
+      file: null,
+      objectUrl: null,
+      fileName: '',
+      fileSize: 0,
+      format: 'pdf',
+      items: [],               // [{ index, label, subtitle, rotation, meta }]
+      removedItems: new Set(),
+      embeddedImageCount: 0,
+      epubOpfPath: '',
+      imageDims: null,
+
+      showThumbs: true,
+      thumbCache: new Map(),
+      thumbPdfProxy: null,
+      thumbObserver: null,
+      thumbQueue: [],
+      thumbProcessing: false,
+      autoTuning: false,
+
+      mode: 'deep',
+      activePreset: 'balanced',
+      dpi: 120,
+      quality: 62,
+      maxWidth: 1400,
+      imageOutputMime: 'image/jpeg',
+      grayscale: false,
+      smartSizeGuard: true,
+
+      lastOutput: null,
+      isBusy: false,
+      isLoading: false,
+      cancelRequested: false,
+
+      // Step 5: Batch Queue state
+      batchQueue: [],
+      batchCancelRequested: false,          // [{ id, file, format, status, statusText, newSize }]
+      batchPreset: 'balanced',
+      batchGrayscale: false,
+      batchBusy: false,
+      batchLastZip: null,
+
+      // v6 features
+      outputMode: 'single',   // 'single' | 'split-pages' | 'split-chunks'
+      chunkSize: 50,
+      pdfTitle: ''
+    };
+
+    // =========================================================================
+    // 2. DOM ELEMENTS
+    // =========================================================================
+    const el = {
+      tabSingleBtn: document.getElementById('tabSingleBtn'),
+      tabBatchBtn: document.getElementById('tabBatchBtn'),
+      singleModeContainer: document.getElementById('singleModeContainer'),
+      batchModeContainer: document.getElementById('batchModeContainer'),
+
+      statusBanner: document.getElementById('statusBanner'),
+      statusIcon: document.getElementById('statusIcon'),
+      statusText: document.getElementById('statusText'),
+      dismissStatusBtn: document.getElementById('dismissStatusBtn'),
+
+      uploadSection: document.getElementById('uploadSection'),
+      dropZone: document.getElementById('dropZone'),
+      fileInput: document.getElementById('fileInput'),
+      browseBtn: document.getElementById('browseBtn'),
+      sampleBtn: document.getElementById('sampleBtn'),
+      sampleEpubBtn: document.getElementById('sampleEpubBtn'),
+
+      workspaceSection: document.getElementById('workspaceSection'),
+      fileTypeIconBox: document.getElementById('fileTypeIconBox'),
+      fileNameDisplay: document.getElementById('fileNameDisplay'),
+      formatBadge: document.getElementById('formatBadge'),
+      largeFileBadge: document.getElementById('largeFileBadge'),
+      largeFileNote: document.getElementById('largeFileNote'),
+      denseBookNote: document.getElementById('denseBookNote'),
+      denseBookText: document.getElementById('denseBookText'),
+      originalSizeDisplay: document.getElementById('originalSizeDisplay'),
+      unitStatsWrap: document.getElementById('unitStatsWrap'),
+      unitTotalLabel: document.getElementById('unitTotalLabel'),
+      totalPagesDisplay: document.getElementById('totalPagesDisplay'),
+      keptPagesDisplay: document.getElementById('keptPagesDisplay'),
+      removedPagesDisplay: document.getElementById('removedPagesDisplay'),
+      extraMetaDisplay: document.getElementById('extraMetaDisplay'),
+      changeFileBtn: document.getElementById('changeFileBtn'),
+
+      compressionTitle: document.getElementById('compressionTitle'),
+      compressionSubtitle: document.getElementById('compressionSubtitle'),
+      pdfModeToggleWrap: document.getElementById('pdfModeToggleWrap'),
+      modeDeepBtn: document.getElementById('modeDeepBtn'),
+      modeTrimBtn: document.getElementById('modeTrimBtn'),
+      deepControls: document.getElementById('deepControls'),
+      trimModeNote: document.getElementById('trimModeNote'),
+      genericZipNote: document.getElementById('genericZipNote'),
+
+      targetSizeWrap: document.getElementById('targetSizeWrap'),
+      targetMbInput: document.getElementById('targetMbInput'),
+      autoTuneBtn: document.getElementById('autoTuneBtn'),
+      autoTuneResult: document.getElementById('autoTuneResult'),
+
+      presetStrongBtn: document.getElementById('presetStrongBtn'),
+      presetBalancedBtn: document.getElementById('presetBalancedBtn'),
+      presetLightBtn: document.getElementById('presetLightBtn'),
+      qualitySlider: document.getElementById('qualitySlider'),
+      qualityValue: document.getElementById('qualityValue'),
+      dpiControlWrap: document.getElementById('dpiControlWrap'),
+      dpiSlider: document.getElementById('dpiSlider'),
+      dpiValue: document.getElementById('dpiValue'),
+      maxWidthControlWrap: document.getElementById('maxWidthControlWrap'),
+      maxWidthSlider: document.getElementById('maxWidthSlider'),
+      maxWidthValue: document.getElementById('maxWidthValue'),
+      imageFormatWrap: document.getElementById('imageFormatWrap'),
+      imageFormatSelect: document.getElementById('imageFormatSelect'),
+      sizeGuardWrap: document.getElementById('sizeGuardWrap'),
+      sizeGuardToggle: document.getElementById('sizeGuardToggle'),
+      grayscaleToggle: document.getElementById('grayscaleToggle'),
+
+      selectorCard: document.getElementById('selectorCard'),
+      selectorTitle: document.getElementById('selectorTitle'),
+      selectorSubtitle: document.getElementById('selectorSubtitle'),
+      thumbToggleWrap: document.getElementById('thumbToggleWrap'),
+      showThumbsToggle: document.getElementById('showThumbsToggle'),
+      resetOrderBtn: document.getElementById('resetOrderBtn'),
+      rangeInput: document.getElementById('rangeInput'),
+      applyRangeBtn: document.getElementById('applyRangeBtn'),
+      keepAllBtn: document.getElementById('keepAllBtn'),
+      invertSelectionBtn: document.getElementById('invertSelectionBtn'),
+      pageGrid: document.getElementById('pageGrid'),
+
+      noRemovalNote: document.getElementById('noRemovalNote'),
+      noRemovalText: document.getElementById('noRemovalText'),
+
+      progressPanel: document.getElementById('progressPanel'),
+      progressLabel: document.getElementById('progressLabel'),
+      progressStats: document.getElementById('progressStats'),
+      progressBar: document.getElementById('progressBar'),
+      progressSizeHint: document.getElementById('progressSizeHint'),
+      cancelJobBtn: document.getElementById('cancelJobBtn'),
+
+      actionHint: document.getElementById('actionHint'),
+      buildPdfBtn: document.getElementById('buildPdfBtn'),
+      buildPdfBtnText: document.getElementById('buildPdfBtnText'),
+
+      resultCard: document.getElementById('resultCard'),
+      resultFilename: document.getElementById('resultFilename'),
+      resultOriginalSize: document.getElementById('resultOriginalSize'),
+      resultNewSize: document.getElementById('resultNewSize'),
+      resultSaved: document.getElementById('resultSaved'),
+      downloadAgainBtn: document.getElementById('downloadAgainBtn'),
+
+      // Batch elements
+      batchDropZone: document.getElementById('batchDropZone'),
+      batchFileInput: document.getElementById('batchFileInput'),
+      batchBrowseBtn: document.getElementById('batchBrowseBtn'),
+      batchGrayscaleToggle: document.getElementById('batchGrayscaleToggle'),
+      batchCountDisplay: document.getElementById('batchCountDisplay'),
+      batchClearBtn: document.getElementById('batchClearBtn'),
+      batchList: document.getElementById('batchList'),
+      batchProgressPanel: document.getElementById('batchProgressPanel'),
+      batchProgressLabel: document.getElementById('batchProgressLabel'),
+      batchProgressPct: document.getElementById('batchProgressPct'),
+      batchProgressBar: document.getElementById('batchProgressBar'),
+      batchCancelBtn: document.getElementById('batchCancelBtn'),
+      batchSummaryHint: document.getElementById('batchSummaryHint'),
+      batchDownloadAgainBtn: document.getElementById('batchDownloadAgainBtn'),
+      batchRunBtn: document.getElementById('batchRunBtn'),
+      batchRunBtnText: document.getElementById('batchRunBtnText'),
+      batchMergeBtn: document.getElementById('batchMergeBtn'),
+
+      selectOddBtn: document.getElementById('selectOddBtn'),
+      selectEvenBtn: document.getElementById('selectEvenBtn'),
+      rotateAllBtn: document.getElementById('rotateAllBtn'),
+      trimFromInput: document.getElementById('trimFromInput'),
+      trimToInput: document.getElementById('trimToInput'),
+      applyTrimBtn: document.getElementById('applyTrimBtn'),
+      pageFilterInput: document.getElementById('pageFilterInput'),
+      pageFilterCount: document.getElementById('pageFilterCount'),
+      deepRasterNote: document.getElementById('deepRasterNote'),
+      pdfOutputWrap: document.getElementById('pdfOutputWrap'),
+      outputModeSelect: document.getElementById('outputModeSelect'),
+      chunkSizeWrap: document.getElementById('chunkSizeWrap'),
+      chunkSizeInput: document.getElementById('chunkSizeInput'),
+      pdfTitleInput: document.getElementById('pdfTitleInput')
+    };
+
+    // =========================================================================
+    // 3. HELPERS
+    // =========================================================================
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function detectFormat(fileName, mimeType) {
+      const ext = (fileName.split('.').pop() || '').toLowerCase();
+      if (ext === 'pdf' || mimeType === 'application/pdf') return 'pdf';
+      if (ext === 'epub') return 'epub';
+      if (ext === 'pptx') return 'pptx';
+      if (ext === 'docx') return 'docx';
+      if (ext === 'xlsx') return 'xlsx';
+      if (['jpg', 'jpeg', 'png', 'webp', 'bmp'].includes(ext) || (mimeType && mimeType.startsWith('image/'))) {
+        return 'image';
+      }
+      return 'other';
+    }
+
+    function showStatus(message, type = 'info') {
+      const styles = {
+        info: 'bg-indigo-50 border-indigo-200 text-indigo-800',
+        success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+        error: 'bg-rose-50 border-rose-200 text-rose-800'
+      };
+      const icons = { info: 'info', success: 'check-circle-2', error: 'alert-circle' };
+      el.statusBanner.className = 'mb-5 rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between gap-3 border ' + (styles[type] || styles.info);
+      el.statusText.textContent = message;
+      // FIX (v6): lucide.createIcons() replaces the <i> with an <svg>, so the cached
+      // el.statusIcon pointed at a detached node and the icon never changed again.
+      // Rebuild a fresh icon node inside the banner every time.
+      const fresh = document.createElement('i');
+      fresh.id = 'statusIcon';
+      fresh.setAttribute('data-lucide', icons[type] || 'info');
+      fresh.className = 'w-4 h-4 shrink-0';
+      const current = el.statusBanner.querySelector('#statusIcon, svg');
+      if (current) current.replaceWith(fresh); else el.statusBanner.prepend(fresh);
+      el.statusIcon = fresh;
+      el.statusBanner.classList.remove('hidden');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function hideStatus() {
+      el.statusBanner.classList.add('hidden');
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    async function cleanupThumbnails() {
+      if (state.thumbObserver) {
+        state.thumbObserver.disconnect();
+        state.thumbObserver = null;
+      }
+      state.thumbQueue = [];
+      state.thumbCache.clear();
+      if (state.thumbPdfProxy) {
+        try { await state.thumbPdfProxy.destroy(); } catch (e) {}
+        state.thumbPdfProxy = null;
+      }
+    }
+
+    function cleanupObjectUrl() {
+      if (state.objectUrl) {
+        URL.revokeObjectURL(state.objectUrl);
+        state.objectUrl = null;
+      }
+    }
+
+    function applyGrayscaleToCanvas(ctx, width, height) {
+      const imgData = ctx.getImageData(0, 0, width, height);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const lum = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
+        data[i] = lum;
+        data[i + 1] = lum;
+        data[i + 2] = lum;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function canvasToBlob(canvas, mime, qualityRatio) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error('Canvas encoding failed'))),
+          mime,
+          qualityRatio
+        );
+      });
+    }
+
+    // Adaptive per-page JPEG encoder: never lets a dense eBook page bloat 3x-4x
+    async function encodePageWithinBudget(sourceCanvas, initialQuality, maxPageBytes, useGrayscale) {
+      let bestBlob = await canvasToBlob(sourceCanvas, 'image/jpeg', initialQuality);
+      if (!maxPageBytes || bestBlob.size <= maxPageBytes) {
+        return bestBlob;
+      }
+
+      // Pass 1: lower JPEG quality on the same canvas
+      const q1 = Math.max(0.20, initialQuality * 0.62);
+      const b1 = await canvasToBlob(sourceCanvas, 'image/jpeg', q1);
+      if (b1.size < bestBlob.size) bestBlob = b1;
+      if (bestBlob.size <= maxPageBytes) return bestBlob;
+
+      // Pass 2 & 3: downscale canvas progressively (and grayscale if still way over)
+      const tempCanvas = document.createElement('canvas');
+      const tempCtx = tempCanvas.getContext('2d', { willReadFrequently: true });
+      let curScale = 0.78;
+      let curQ = Math.max(0.18, q1 * 0.78);
+
+      try {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const w = Math.max(320, Math.floor(sourceCanvas.width * curScale));
+          const h = Math.max(320, Math.floor(sourceCanvas.height * curScale));
+          tempCanvas.width = w;
+          tempCanvas.height = h;
+          tempCtx.fillStyle = '#ffffff';
+          tempCtx.fillRect(0, 0, w, h);
+          tempCtx.drawImage(sourceCanvas, 0, 0, w, h);
+          if (useGrayscale || attempt === 1) {
+            applyGrayscaleToCanvas(tempCtx, w, h);
+          }
+          const candidate = await canvasToBlob(tempCanvas, 'image/jpeg', curQ);
+          if (candidate.size < bestBlob.size) bestBlob = candidate;
+          tempCanvas.width = 0;
+          tempCanvas.height = 0;
+          if (bestBlob.size <= maxPageBytes) break;
+          curScale *= 0.76;
+          curQ = Math.max(0.16, curQ * 0.8);
+        }
+      } finally {
+        tempCanvas.width = 0;
+        tempCanvas.height = 0;
+      }
+      return bestBlob;
+    }
+
+    function loadImageFromBlob(blob) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image decode failed')); };
+        img.src = url;
+      });
+    }
+
+    async function recompressImageBlob(blob, maxWidth, qualityRatio, outputMime, grayscale) {
+      const img = await loadImageFromBlob(blob);
+      let targetW = img.naturalWidth || img.width;
+      let targetH = img.naturalHeight || img.height;
+      if (targetW > maxWidth) {
+        const ratio = maxWidth / targetW;
+        targetW = Math.max(1, Math.round(targetW * ratio));
+        targetH = Math.max(1, Math.round(targetH * ratio));
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d', { willReadFrequently: grayscale });
+      if (outputMime === 'image/jpeg') {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+      }
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+      if (grayscale) applyGrayscaleToCanvas(ctx, targetW, targetH);
+      const outBlob = await canvasToBlob(canvas, outputMime, qualityRatio);
+      canvas.width = 0;
+      canvas.height = 0;
+      return outBlob;
+    }
+
+    function resolveZipPath(baseDir, href) {
+      const cleanHref = href.split('#')[0].split('?')[0];
+      if (!baseDir) return cleanHref.replace(/^\/+/, '');
+      const parts = (baseDir + '/' + cleanHref).split('/');
+      const stack = [];
+      for (const part of parts) {
+        if (!part || part === '.') continue;
+        if (part === '..') stack.pop();
+        else stack.push(part);
+      }
+      return stack.join('/');
+    }
+
+    function isRasterImagePath(path) {
+      return /\.(jpe?g|png|webp|bmp|gif|avif|jfif)$/i.test(path);
+    }
+    function imageMimeForPath(path) {
+      const ext = (path.split('.').pop() || '').toLowerCase();
+      if (ext === 'png') return 'image/png';
+      if (ext === 'webp') return 'image/webp';
+      if (ext === 'gif') return 'image/gif';
+      if (ext === 'avif') return 'image/avif';
+      if (ext === 'bmp') return 'image/bmp';
+      return 'image/jpeg';
+    }
+    // Namespace-agnostic XML helpers: querySelector('spine > itemref') silently
+    // returns nothing on many real-world EPUB/PPTX files whose XML uses prefixes.
+    function xmlByLocalName(root, localName) {
+      return Array.from(root.getElementsByTagName('*')).filter((n) => n.localName === localName);
+    }
+    function xmlChildrenByLocalName(node, localName) {
+      return Array.from(node.childNodes || []).filter((n) => n.localName === localName);
+    }
+
+    function switchWorkspaceTab(tab) {
+      if (state.isBusy || state.batchBusy || state.autoTuning) return;
+      state.workspaceTab = tab;
+      const isSingle = tab === 'single';
+      el.singleModeContainer.classList.toggle('hidden', !isSingle);
+      el.batchModeContainer.classList.toggle('hidden', isSingle);
+      el.tabSingleBtn.className = isSingle
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition-all'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+      el.tabBatchBtn.className = !isSingle
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition-all'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+      if (!isSingle) renderBatchQueue();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 4. LAZY PDF THUMBNAIL ENGINE
+    // =========================================================================
+    async function ensureThumbPdfProxy() {
+      if (state.thumbPdfProxy) return state.thumbPdfProxy;
+      if (!state.objectUrl || !window.pdfjsLib) return null;
+      state.thumbPdfProxy = await window.pdfjsLib.getDocument({
+        url: state.objectUrl,
+        disableAutoFetch: true,
+        disableStream: false
+      }).promise;
+      return state.thumbPdfProxy;
+    }
+
+    async function processThumbQueue() {
+      if (state.thumbProcessing || state.isBusy || !state.showThumbs) return;
+      state.thumbProcessing = true;
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      try {
+        while (state.thumbQueue.length > 0 && state.showThumbs && !state.isBusy && state.format === 'pdf') {
+          const pageNum = state.thumbQueue.shift();
+          if (state.thumbCache.has(pageNum)) continue;
+          const proxy = await ensureThumbPdfProxy();
+          if (!proxy) break;
+
+          try {
+            const page = await proxy.getPage(pageNum);
+            const vp = page.getViewport({ scale: 0.24 });
+            canvas.width = Math.max(1, Math.floor(vp.width));
+            canvas.height = Math.max(1, Math.floor(vp.height));
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvasContext: ctx, viewport: vp }).promise;
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+            page.cleanup();
+            canvas.width = 0;
+            canvas.height = 0;
+
+            state.thumbCache.set(pageNum, dataUrl);
+            const imgEl = el.pageGrid.querySelector(`img[data-thumb-page="${pageNum}"]`);
+            if (imgEl) {
+              imgEl.src = dataUrl;
+              imgEl.classList.remove('hidden');
+              const placeholder = imgEl.parentElement && imgEl.parentElement.querySelector('[data-thumb-placeholder]');
+              if (placeholder) placeholder.classList.add('hidden');
+            }
+          } catch (e) {}
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+        state.thumbProcessing = false;
+      }
+    }
+
+    function observeVisibleThumbs() {
+      if (state.thumbObserver) {
+        state.thumbObserver.disconnect();
+        state.thumbObserver = null;
+      }
+      if (state.format !== 'pdf' || !state.showThumbs) return;
+
+      const slots = el.pageGrid.querySelectorAll('[data-thumb-slot]');
+      if (!slots.length) return;
+
+      if ('IntersectionObserver' in window) {
+        state.thumbObserver = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              const pageNum = parseInt(entry.target.dataset.thumbSlot, 10);
+              if (!state.thumbCache.has(pageNum) && !state.thumbQueue.includes(pageNum)) {
+                state.thumbQueue.push(pageNum);
+              }
+              state.thumbObserver.unobserve(entry.target);
+            }
+            processThumbQueue();
+          },
+          { root: el.pageGrid, rootMargin: '120px' }
+        );
+        slots.forEach((slot) => state.thumbObserver.observe(slot));
+      } else {
+        slots.forEach((slot, idx) => {
+          if (idx < 12) state.thumbQueue.push(parseInt(slot.dataset.thumbSlot, 10));
+        });
+        processThumbQueue();
+      }
+    }
+
+    // =========================================================================
+    // 5. TARGET SIZE (MB) AUTO-TUNER
+    // =========================================================================
+    async function runTargetSizeAutoTuner() {
+      if (state.format !== 'pdf' || !state.objectUrl || state.isBusy || state.autoTuning) return;
+      const targetMb = parseFloat(el.targetMbInput.value);
+      if (!Number.isFinite(targetMb) || targetMb <= 0) {
+        showStatus('Enter a target size in MB first (for example, 7 or 0.5).', 'info');
+        return;
+      }
+
+      const keptPages = state.items.filter((it) => !state.removedItems.has(it.index)).map((it) => it.index);
+      if (keptPages.length === 0) {
+        showStatus('Keep at least 1 page before running the Auto-Tuner.', 'error');
+        return;
+      }
+
+      state.autoTuning = true;
+      el.autoTuneBtn.disabled = true;
+      el.autoTuneBtn.textContent = 'Measuring...';
+      el.autoTuneResult.classList.remove('hidden');
+      el.autoTuneResult.textContent = 'Sampling pages from your PDF to calculate the best DPI and quality...';
+
+      // Close thumbnail proxy first so large PDFs don't hold two pdf.js instances in RAM
+      if (state.thumbPdfProxy) {
+        try { await state.thumbPdfProxy.destroy(); } catch (e) {}
+        state.thumbPdfProxy = null;
+      }
+      const targetBytes = targetMb * 1024 * 1024;
+      const samplePages = keptPages.length <= 2
+        ? keptPages
+        : Array.from(new Set([
+            keptPages[Math.floor(keptPages.length * 0.2)],
+            keptPages[Math.floor(keptPages.length * 0.5)],
+            keptPages[Math.floor(keptPages.length * 0.8)]
+          ]));
+
+      const candidates = [
+        { dpi: 150, quality: 80, grayscale: state.grayscale },
+        { dpi: 132, quality: 70, grayscale: state.grayscale },
+        { dpi: 120, quality: 62, grayscale: state.grayscale },
+        { dpi: 108, quality: 54, grayscale: state.grayscale },
+        { dpi: 96,  quality: 45, grayscale: state.grayscale },
+        { dpi: 84,  quality: 38, grayscale: state.grayscale },
+        { dpi: 72,  quality: 30, grayscale: state.grayscale }
+      ];
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+      try {
+        const proxy = await window.pdfjsLib.getDocument({
+          url: state.objectUrl,
+          disableAutoFetch: true,
+          disableStream: false
+        }).promise;
+
+        let chosen = null;
+        let smallestOption = null;
+
+        try {
+          for (const cand of candidates) {
+            let sampleTotalBytes = 0;
+            const scale = cand.dpi / 72;
+            for (const pageNum of samplePages) {
+              const page = await proxy.getPage(pageNum);
+              const vp = page.getViewport({ scale });
+              canvas.width = Math.max(1, Math.floor(vp.width));
+              canvas.height = Math.max(1, Math.floor(vp.height));
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              await page.render({ canvasContext: ctx, viewport: vp }).promise;
+              if (cand.grayscale) applyGrayscaleToCanvas(ctx, canvas.width, canvas.height);
+              const blob = await canvasToBlob(canvas, 'image/jpeg', cand.quality / 100);
+              sampleTotalBytes += blob.size;
+              page.cleanup();
+              canvas.width = 0;
+              canvas.height = 0;
+            }
+            const estTotalBytes = (sampleTotalBytes / samplePages.length) * keptPages.length * 1.06;
+            const entry = { ...cand, estTotalBytes };
+            smallestOption = entry;
+            if (estTotalBytes <= targetBytes) { chosen = entry; break; }
+          }
+        } finally {
+          await proxy.destroy();
+        }
+
+        const pick = chosen || smallestOption;
+        state.dpi = pick.dpi;
+        state.quality = pick.quality;
+        state.grayscale = pick.grayscale;
+        state.activePreset = 'custom';
+        renderWorkspace();
+
+        if (chosen) {
+          el.autoTuneResult.textContent =
+            `Auto-tuned to ${pick.dpi} DPI, ${pick.quality}% JPEG${pick.grayscale ? ', Grayscale' : ''} — estimated ~${formatBytes(pick.estTotalBytes)} for ${keptPages.length} pages (under your ${targetMb} MB goal).`;
+        } else {
+          el.autoTuneResult.textContent =
+            `Even at minimum settings (${pick.dpi} DPI, ${pick.quality}% Grayscale), estimated size is ~${formatBytes(pick.estTotalBytes)}. Try removing more pages to reach ${targetMb} MB.`;
+        }
+      } catch (err) {
+        el.autoTuneResult.textContent = 'Could not measure sample pages for Auto-Tune. Try adjusting the sliders manually.';
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+        state.autoTuning = false;
+        el.autoTuneBtn.disabled = false;
+        el.autoTuneBtn.textContent = 'Auto-Tune';
+      }
+    }
+
+    // =========================================================================
+    // 6. UNIVERSAL FILE INSPECTOR
+    // =========================================================================
+    async function loadAnyBlob(blob, name, mimeType = '') {
+      try {
+        hideStatus();
+        await cleanupThumbnails();
+        cleanupObjectUrl();
+
+        const format = detectFormat(name, mimeType || blob.type);
+        showStatus(`Inspecting "${name}" (${formatBytes(blob.size)})...`, 'info');
+
+        state.file = blob;
+        state.fileName = name;
+        state.fileSize = blob.size;
+        state.format = format;
+        state.items = [];
+        state.removedItems = new Set();
+        state.embeddedImageCount = 0;
+        state.epubOpfPath = '';
+        state.imageDims = null;
+        state.lastOutput = null;
+        state.showThumbs = format === 'pdf' && blob.size < 100 * 1024 * 1024;
+        el.rangeInput.value = '';
+        el.trimFromInput.value = '';
+        el.trimToInput.value = '';
+        el.pageFilterInput.value = '';
+        el.pageFilterCount.textContent = '';
+        state.outputMode = 'single';
+        state.pdfTitle = '';
+        el.targetMbInput.value = '';
+        el.autoTuneResult.classList.add('hidden');
+        el.resultCard.classList.add('hidden');
+        el.progressPanel.classList.add('hidden');
+
+        if (format === 'pdf') {
+          if (!window.pdfjsLib || !window.PDFLib) throw new Error('PDF libraries still loading');
+          const objectUrl = URL.createObjectURL(blob);
+          const pdfProxy = await window.pdfjsLib.getDocument({
+            url: objectUrl,
+            disableAutoFetch: true,
+            disableStream: false
+          }).promise;
+          const count = pdfProxy.numPages;
+          await pdfProxy.destroy();
+
+          state.objectUrl = objectUrl;
+          state.items = Array.from({ length: count }, (_, i) => ({
+            index: i + 1,
+            label: `Page ${i + 1}`,
+            subtitle: '',
+            rotation: 0
+          }));
+          const avgPageBytes = count > 0 ? blob.size / count : blob.size;
+          if (avgPageBytes < 220 * 1024) {
+            // Dense eBook or already-compressed PDF: start with lower DPI & quality so it shrinks instead of bloating
+            state.activePreset = 'strong';
+            state.dpi = avgPageBytes < 100 * 1024 ? 84 : 96;
+            state.quality = avgPageBytes < 100 * 1024 ? 38 : 45;
+          } else {
+            state.activePreset = 'balanced';
+            state.dpi = PRESETS.balanced.dpi;
+            state.quality = PRESETS.balanced.quality;
+          }
+          const suggestedMb = Math.max(0.2, Number(((blob.size / (1024 * 1024)) * 0.45).toFixed(1)));
+          el.targetMbInput.placeholder = `e.g. ${suggestedMb}`;
+        } else if (format === 'epub') {
+          if (!window.JSZip) throw new Error('Archive library still loading');
+          const zip = await window.JSZip.loadAsync(blob);
+          let imgCount = 0;
+          zip.forEach((relPath, entry) => { if (!entry.dir && isRasterImagePath(relPath)) imgCount++; });
+          state.embeddedImageCount = imgCount;
+
+          let opfPath = '';
+          const containerFile = zip.file('META-INF/container.xml');
+          if (containerFile) {
+            const doc = new DOMParser().parseFromString(await containerFile.async('text'), 'application/xml');
+            const rootfile = xmlByLocalName(doc, 'rootfile')[0];
+            if (rootfile) opfPath = rootfile.getAttribute('full-path') || '';
+          }
+          if (!opfPath) {
+            zip.forEach((relPath) => { if (relPath.toLowerCase().endsWith('.opf') && !opfPath) opfPath = relPath; });
+          }
+          state.epubOpfPath = opfPath;
+
+          if (opfPath && zip.file(opfPath)) {
+            const opfDoc = new DOMParser().parseFromString(await zip.file(opfPath).async('text'), 'application/xml');
+            const manifestMap = new Map();
+            xmlByLocalName(opfDoc, 'item').forEach((item) => manifestMap.set(item.getAttribute('id'), item.getAttribute('href') || ''));
+            const baseDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/')) : '';
+            state.items = xmlByLocalName(opfDoc, 'itemref').map((ref, idx) => {
+              const idref = ref.getAttribute('idref') || '';
+              const href = manifestMap.get(idref) || '';
+              const shortName = href.split('/').pop().replace(/\.(x?html?|xml)$/i, '') || `Section ${idx + 1}`;
+              return { index: idx + 1, label: `Ch. ${idx + 1}`, subtitle: shortName.slice(0, 18), rotation: 0, meta: { idref, fullPath: resolveZipPath(baseDir, href) } };
+            });
+          }
+          if (state.items.length === 0) {
+            // Fallback: some EPUBs have a broken/missing spine - list the XHTML files directly
+            // so chapter trim/remove still works instead of showing no chapters at all.
+            const xhtmlPaths = [];
+            zip.forEach((relPath, entry) => { if (!entry.dir && /\.(x?html?|xml)$/i.test(relPath) && !/container\.xml$/i.test(relPath)) xhtmlPaths.push(relPath); });
+            xhtmlPaths.sort();
+            state.items = xhtmlPaths.map((fullPath, idx) => ({
+              index: idx + 1, label: `Ch. ${idx + 1}`,
+              subtitle: (fullPath.split('/').pop() || '').replace(/\.(x?html?|xml)$/i, '').slice(0, 18),
+              rotation: 0, meta: { idref: '', fullPath }
+            }));
+          }
+        } else if (format === 'pptx') {
+          if (!window.JSZip) throw new Error('Archive library still loading');
+          const zip = await window.JSZip.loadAsync(blob);
+          let imgCount = 0;
+          zip.forEach((relPath, entry) => { if (!entry.dir && relPath.startsWith('ppt/media/') && isRasterImagePath(relPath)) imgCount++; });
+          state.embeddedImageCount = imgCount;
+
+          const presFile = zip.file('ppt/presentation.xml');
+          const relsFile = zip.file('ppt/_rels/presentation.xml.rels');
+          if (presFile && relsFile) {
+            const presDoc = new DOMParser().parseFromString(await presFile.async('text'), 'application/xml');
+            const relsDoc = new DOMParser().parseFromString(await relsFile.async('text'), 'application/xml');
+            const relMap = new Map();
+            xmlByLocalName(relsDoc, 'Relationship').forEach((r) => relMap.set(r.getAttribute('Id'), r.getAttribute('Target') || ''));
+            const sldIds = Array.from(presDoc.getElementsByTagName('*')).filter((n) => n.localName === 'sldId');
+            state.items = sldIds.map((node, idx) => {
+              const rId = node.getAttribute('r:id') || node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || '';
+              const target = relMap.get(rId) || '';
+              return { index: idx + 1, label: `Slide ${idx + 1}`, subtitle: target.split('/').pop() || '', rotation: 0, meta: { rId, slidePath: resolveZipPath('ppt', target) } };
+            });
+          }
+        } else if (format === 'docx' || format === 'xlsx') {
+          if (!window.JSZip) throw new Error('Archive library still loading');
+          const zip = await window.JSZip.loadAsync(blob);
+          let imgCount = 0;
+          zip.forEach((relPath, entry) => { if (!entry.dir && isRasterImagePath(relPath)) imgCount++; });
+          state.embeddedImageCount = imgCount;
+        } else if (format === 'image') {
+          const img = await loadImageFromBlob(blob);
+          state.imageDims = { width: img.naturalWidth || img.width, height: img.naturalHeight || img.height };
+        }
+
+        renderWorkspace();
+        showStatus(`Loaded "${name}" (${formatBytes(blob.size)}) as ${format.toUpperCase()}.`, 'success');
+      } catch (err) {
+        await cleanupThumbnails();
+        cleanupObjectUrl();
+        const msg = String((err && (err.name + ' ' + err.message)) || '');
+        if (/password/i.test(msg)) {
+          showStatus('This PDF is password-protected. Remove the password in your PDF app first, then load it here - DocShrink cannot open locked files.', 'error');
+        } else {
+          showStatus('Could not inspect that file. It may be corrupted, or in a format the browser cannot read.', 'error');
+        }
+      }
+    }
+
+    async function handleFilesInput(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      if (fileList.length === 1 && state.workspaceTab === 'single') {
+        await loadAnyBlob(fileList[0], fileList[0].name, fileList[0].type);
+      } else {
+        addFilesToBatch(fileList);
+        switchWorkspaceTab('batch');
+      }
+    }
+
+    // =========================================================================
+    // 7. SAMPLE GENERATORS
+    // =========================================================================
+    async function loadSamplePdf() {
+      if (state.isLoading) return;
+      if (!window.PDFLib) {
+        showStatus('PDF engine is still loading. Please try again in a moment.', 'error');
+        return;
+      }
+      state.isLoading = true;
+      try {
+        showStatus('Generating image-heavy 6-page sample PDF...', 'info');
+        const { PDFDocument } = window.PDFLib;
+        const pdfDoc = await PDFDocument.create();
+        const pagesInfo = [
+          { title: 'Annual Report Cover', subtitle: 'High-resolution visual page (keep)', accent: '#4f46e5', bg: '#eef2ff' },
+          { title: 'Chapter 1: Market Charts', subtitle: 'Detailed scanned graphic page (keep)', accent: '#0284c7', bg: '#e0f2fe' },
+          { title: 'Draft Scratchpad Page', subtitle: 'Unwanted page — try removing me!', accent: '#e11d48', bg: '#ffe4e6' },
+          { title: 'Chapter 2: Field Photos', subtitle: 'Color-rich page that shrinks well (keep)', accent: '#059669', bg: '#d1fae5' },
+          { title: 'Duplicate Appendix', subtitle: 'Unwanted page — try removing me!', accent: '#d97706', bg: '#fef3c7' },
+          { title: 'Final Executive Summary', subtitle: 'Closing visual summary (keep)', accent: '#7c3aed', bg: '#ede9fe' }
+        ];
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 1190;
+        canvas.height = 1684;
+        const ctx = canvas.getContext('2d');
+
+        for (let i = 0; i < pagesInfo.length; i++) {
+          const info = pagesInfo[i];
+          const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+          grad.addColorStop(0, info.bg);
+          grad.addColorStop(1, '#ffffff');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          ctx.fillStyle = info.accent;
+          ctx.fillRect(80, 90, 1030, 150);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 48px sans-serif';
+          ctx.fillText(`Page ${i + 1} — ${info.title}`, 120, 180);
+
+          ctx.fillStyle = '#334155';
+          ctx.font = '30px sans-serif';
+          ctx.fillText(info.subtitle, 100, 310);
+
+          for (let b = 0; b < 8; b++) {
+            const barH = 120 + ((i * 53 + b * 77) % 340);
+            ctx.fillStyle = b % 2 === 0 ? info.accent : '#64748b';
+            ctx.fillRect(110 + b * 120, 820 - barH, 80, barH);
+          }
+
+          const band = ctx.createImageData(980, 420);
+          for (let p = 0; p < band.data.length; p += 4) {
+            const px = (p / 4) % 980;
+            const py = Math.floor((p / 4) / 980);
+            band.data[p] = (px * 0.25 + i * 35) % 255;
+            band.data[p + 1] = (py * 0.5 + 80) % 255;
+            band.data[p + 2] = ((px + py) * 0.2 + 120) % 255;
+            band.data[p + 3] = 255;
+          }
+          ctx.putImageData(band, 105, 960);
+
+          const pngBlob = await canvasToBlob(canvas, 'image/png', 1);
+          const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+          const pngImage = await pdfDoc.embedPng(pngBytes);
+          const page = pdfDoc.addPage([595, 842]);
+          page.drawImage(pngImage, { x: 0, y: 0, width: 595, height: 842 });
+        }
+        canvas.width = 0;
+        canvas.height = 0;
+
+        const pdfBytes = await pdfDoc.save();
+        await loadAnyBlob(new Blob([pdfBytes], { type: 'application/pdf' }), 'sample-image-heavy-6-pages.pdf', 'application/pdf');
+      } catch (err) {
+        showStatus('Could not create the sample PDF.', 'error');
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    async function loadSampleEpub() {
+      if (state.isLoading) return;
+      if (!window.JSZip) {
+        showStatus('Archive engine is still loading. Please try again in a moment.', 'error');
+        return;
+      }
+      state.isLoading = true;
+      try {
+        showStatus('Generating 5-chapter illustrated sample EPUB book...', 'info');
+        const zip = new window.JSZip();
+        zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+        zip.file(
+          'META-INF/container.xml',
+          `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`
+        );
+
+        const chapters = [
+          { id: 'ch1', file: 'cover.xhtml', title: 'Cover & Intro', color: '#4f46e5' },
+          { id: 'ch2', file: 'chapter-1.xhtml', title: 'Chapter 1: Foundations', color: '#0284c7' },
+          { id: 'ch3', file: 'bonus-draft.xhtml', title: 'Bonus Draft (Remove Me)', color: '#e11d48' },
+          { id: 'ch4', file: 'chapter-2.xhtml', title: 'Chapter 2: Deep Dive', color: '#059669' },
+          { id: 'ch5', file: 'appendix.xhtml', title: 'Appendix Notes', color: '#7c3aed' }
+        ];
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 1200;
+        canvas.height = 800;
+        const ctx = canvas.getContext('2d');
+        let manifestItems = '';
+        let spineItems = '';
+
+        for (let i = 0; i < chapters.length; i++) {
+          const ch = chapters[i];
+          ctx.fillStyle = ch.color;
+          ctx.fillRect(0, 0, 1200, 800);
+          const imgData = ctx.createImageData(1000, 500);
+          for (let p = 0; p < imgData.data.length; p += 4) {
+            const x = (p / 4) % 1000;
+            const y = Math.floor((p / 4) / 1000);
+            imgData.data[p] = (x * 0.4 + i * 40) % 255;
+            imgData.data[p + 1] = (y * 0.5 + 60) % 255;
+            imgData.data[p + 2] = ((x + y) * 0.3 + 90) % 255;
+            imgData.data[p + 3] = 255;
+          }
+          ctx.putImageData(imgData, 100, 200);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 48px sans-serif';
+          ctx.fillText(ch.title, 100, 120);
+
+          const pngBlob = await canvasToBlob(canvas, 'image/png', 1);
+          const imgName = `images/fig-${i + 1}.png`;
+          zip.file(`OEBPS/${imgName}`, await pngBlob.arrayBuffer(), { compression: 'STORE' });
+          zip.file(
+            `OEBPS/${ch.file}`,
+            `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${ch.title}</title></head>
+<body><h1>${ch.title}</h1><p>Sample illustrated eBook chapter created in your browser.</p><img src="${imgName}" alt="${ch.title}"/></body></html>`
+          );
+          manifestItems += `    <item id="${ch.id}" href="${ch.file}" media-type="application/xhtml+xml"/>\n`;
+          manifestItems += `    <item id="img${i + 1}" href="${imgName}" media-type="image/png"/>\n`;
+          spineItems += `    <itemref idref="${ch.id}"/>\n`;
+        }
+        canvas.width = 0;
+        canvas.height = 0;
+
+        zip.file(
+          'OEBPS/content.opf',
+          `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="uid">docshrink-sample-epub</dc:identifier>
+    <dc:title>Sample Illustrated Book</dc:title>
+    <dc:language>en</dc:language>
+  </metadata>
+  <manifest>
+${manifestItems}  </manifest>
+  <spine>
+${spineItems}  </spine>
+</package>`
+        );
+
+        const epubBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+        await loadAnyBlob(epubBlob, 'sample-illustrated-book.epub', 'application/epub+zip');
+      } catch (err) {
+        showStatus('Could not create the sample EPUB book.', 'error');
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    // =========================================================================
+    // 8. RENDER SINGLE FILE WORKSPACE
+    // =========================================================================
+    function updateActionHintOnly() {
+      // Lightweight hint refresh that does NOT rebuild the page grid.
+      if (state.format === 'pdf' && state.items.length) {
+        const kept = state.items.length - state.removedItems.size;
+        const modeSummary = state.mode === 'deep'
+          ? `Deep Compress (${state.dpi} DPI, ${state.quality}% JPEG${state.grayscale ? ', Grayscale' : ''})`
+          : 'Fast Lossless Trim';
+        el.actionHint.textContent = `${modeSummary} • Keeping ${kept} of ${state.items.length} pages.`;
+      }
+    }
+
+    function renderWorkspace() {
+      const prevGridScroll = el.pageGrid ? el.pageGrid.scrollTop : 0;
+      el.uploadSection.classList.add('hidden');
+      el.workspaceSection.classList.remove('hidden');
+
+      const fmt = state.format;
+      const isPdf = fmt === 'pdf';
+      const isLarge = state.fileSize >= 50 * 1024 * 1024;
+      const hasSelectableUnits = state.items.length > 0;
+      const removedCount = state.removedItems.size;
+      const keptCount = state.items.length - removedCount;
+
+      el.fileNameDisplay.textContent = state.fileName;
+      el.formatBadge.textContent = fmt.toUpperCase();
+      el.largeFileBadge.classList.toggle('hidden', !isLarge);
+      el.largeFileNote.classList.toggle('hidden', !isLarge);
+      const avgPerPage = (isPdf && state.items.length > 0) ? (state.fileSize / state.items.length) : 0;
+      const isDenseBook = isPdf && state.items.length >= 20 && avgPerPage < 220 * 1024;
+      el.denseBookNote.classList.toggle('hidden', !isDenseBook);
+      if (isDenseBook) {
+        el.denseBookText.innerHTML = `<strong>eBook / Dense PDF Detected (${formatBytes(avgPerPage)}/page avg):</strong> High DPI can inflate already-compressed books. <strong>Smart Size Guard</strong> is active to cap each page below the original average and fall back to lossless optimization if needed.`;
+      }
+      el.originalSizeDisplay.textContent = formatBytes(state.fileSize);
+
+      const iconStyles = {
+        pdf: 'bg-rose-50 text-rose-600', epub: 'bg-emerald-50 text-emerald-600',
+        docx: 'bg-blue-50 text-blue-600', pptx: 'bg-orange-50 text-orange-600',
+        xlsx: 'bg-green-50 text-green-600', image: 'bg-purple-50 text-purple-600',
+        other: 'bg-slate-100 text-slate-600'
+      };
+      el.fileTypeIconBox.className = `w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconStyles[fmt] || iconStyles.other}`;
+      const iconNames = { pdf: 'file-text', epub: 'book-open', docx: 'file-type', pptx: 'presentation', xlsx: 'table', image: 'image', other: 'file' };
+      el.fileTypeIconBox.innerHTML = `<i data-lucide="${iconNames[fmt] || 'file'}" class="w-5 h-5"></i>`;
+
+      el.unitStatsWrap.classList.toggle('hidden', !hasSelectableUnits);
+      if (hasSelectableUnits) {
+        el.unitTotalLabel.textContent = fmt === 'epub' ? 'Chapters:' : fmt === 'pptx' ? 'Slides:' : 'Total pages:';
+        el.totalPagesDisplay.textContent = String(state.items.length);
+        el.keptPagesDisplay.textContent = String(keptCount);
+        el.removedPagesDisplay.textContent = String(removedCount);
+      }
+
+      if (['epub', 'docx', 'pptx', 'xlsx'].includes(fmt)) {
+        el.extraMetaDisplay.textContent = `• ${state.embeddedImageCount} embedded image${state.embeddedImageCount === 1 ? '' : 's'} found`;
+        el.extraMetaDisplay.classList.remove('hidden');
+      } else if (fmt === 'image' && state.imageDims) {
+        el.extraMetaDisplay.textContent = `• ${state.imageDims.width} × ${state.imageDims.height} px`;
+        el.extraMetaDisplay.classList.remove('hidden');
+      } else {
+        el.extraMetaDisplay.classList.add('hidden');
+      }
+
+      const isGenericZip = fmt === 'other';
+      const showDeepControls = (isPdf && state.mode === 'deep') || ['epub', 'docx', 'pptx', 'xlsx', 'image'].includes(fmt);
+
+      el.pdfModeToggleWrap.classList.toggle('hidden', !isPdf);
+      el.deepControls.classList.toggle('hidden', !showDeepControls);
+      el.targetSizeWrap.classList.toggle('hidden', !(isPdf && state.mode === 'deep'));
+      el.trimModeNote.classList.toggle('hidden', !(isPdf && state.mode === 'trim'));
+      el.genericZipNote.classList.toggle('hidden', !isGenericZip);
+
+      el.dpiControlWrap.classList.toggle('hidden', !isPdf);
+      el.maxWidthControlWrap.classList.toggle('hidden', isPdf || isGenericZip);
+      el.imageFormatWrap.classList.toggle('hidden', fmt !== 'image');
+
+      if (isPdf) {
+        el.compressionTitle.textContent = 'PDF Compression Engine';
+        el.compressionSubtitle.textContent = 'Use the Target MB Auto-Tuner, pick a preset, or switch to Fast Trim Only.';
+      } else if (fmt === 'epub') {
+        el.compressionTitle.textContent = 'EPUB Book Compressor';
+        el.compressionSubtitle.textContent = 'Shrinks embedded illustrations and repacks the book with Level 9 DEFLATE compression.';
+      } else if (['docx', 'pptx', 'xlsx'].includes(fmt)) {
+        el.compressionTitle.textContent = `${fmt.toUpperCase()} Document Compressor`;
+        el.compressionSubtitle.textContent = 'Recompresses embedded images inside the document and repacks at maximum compression.';
+      } else if (fmt === 'image') {
+        el.compressionTitle.textContent = 'Image Compressor';
+        el.compressionSubtitle.textContent = 'Resize, adjust quality, or convert to WebP/JPEG for maximum size savings.';
+      } else {
+        el.compressionTitle.textContent = 'Universal File Compressor (ZIP)';
+        el.compressionSubtitle.textContent = 'Compresses any document or data file into a standard .zip archive.';
+      }
+
+      el.deepRasterNote.classList.toggle('hidden', !(isPdf && state.mode === 'deep'));
+      el.pdfOutputWrap.classList.toggle('hidden', !isPdf);
+      el.outputModeSelect.value = state.outputMode;
+      el.chunkSizeWrap.classList.toggle('hidden', state.outputMode !== 'split-chunks');
+      el.chunkSizeWrap.classList.toggle('flex', state.outputMode === 'split-chunks');
+      el.chunkSizeInput.value = String(state.chunkSize);
+      el.pdfTitleInput.value = state.pdfTitle;
+      el.rotateAllBtn.classList.toggle('hidden', !isPdf);
+      if (hasSelectableUnits) {
+        el.trimFromInput.max = String(state.items.length);
+        el.trimToInput.max = String(state.items.length);
+        if (!el.trimFromInput.value) el.trimFromInput.placeholder = '1';
+        if (!el.trimToInput.value) el.trimToInput.placeholder = String(state.items.length);
+      }
+      el.modeDeepBtn.className = state.mode === 'deep'
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition-all'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+      el.modeTrimBtn.className = state.mode === 'trim'
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition-all'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+
+      el.qualitySlider.value = String(state.quality);
+      el.qualityValue.textContent = `${state.quality}%`;
+      el.dpiSlider.value = String(state.dpi);
+      el.dpiValue.textContent = `${state.dpi} DPI`;
+      el.maxWidthSlider.value = String(state.maxWidth);
+      el.maxWidthValue.textContent = `${state.maxWidth} px`;
+      el.imageFormatSelect.value = state.imageOutputMime;
+      el.sizeGuardWrap.classList.toggle('hidden', !isPdf);
+      el.sizeGuardToggle.checked = state.smartSizeGuard;
+      el.grayscaleToggle.checked = state.grayscale;
+
+      [
+        { key: 'strong', btn: el.presetStrongBtn },
+        { key: 'balanced', btn: el.presetBalancedBtn },
+        { key: 'light', btn: el.presetLightBtn }
+      ].forEach(({ key, btn }) => {
+        btn.className = state.activePreset === key
+          ? 'preset-btn text-left p-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 transition-colors'
+          : 'preset-btn text-left p-3 rounded-xl border border-slate-200 hover:border-indigo-300 transition-colors';
+      });
+
+      // Selector grid
+      el.selectorCard.classList.toggle('hidden', !hasSelectableUnits);
+      el.noRemovalNote.classList.toggle('hidden', hasSelectableUnits);
+      el.thumbToggleWrap.classList.toggle('hidden', !isPdf);
+      el.resetOrderBtn.classList.toggle('hidden', !isPdf);
+      el.showThumbsToggle.checked = state.showThumbs;
+
+      if (hasSelectableUnits) {
+        const unitPlural = fmt === 'epub' ? 'chapters' : fmt === 'pptx' ? 'slides' : 'pages';
+        el.selectorTitle.textContent = isPdf
+          ? 'Select pages to remove, rotate, or reorder'
+          : `Select ${unitPlural} to remove`;
+        el.selectorSubtitle.textContent = isPdf
+          ? 'Click a page card to mark it for removal, use ↻ to rotate 90°, or ← / → to reorder.'
+          : `Click any ${unitPlural.slice(0, -1)} below to mark it for removal, or type numbers like 2, 4-5.`;
+
+        el.pageGrid.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        state.items.forEach((item, pos) => {
+          const isRemoved = state.removedItems.has(item.index);
+          const card = document.createElement('div');
+          card.dataset.search = `${item.label} ${item.subtitle || ''} ${item.index}`.toLowerCase();
+          card.className = isRemoved
+            ? 'page-tile flex flex-col justify-between p-2.5 rounded-xl border-2 border-rose-300 bg-rose-50/70 text-rose-700'
+            : 'page-tile flex flex-col justify-between p-2.5 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 text-slate-800';
+
+          let thumbHtml = '';
+          if (isPdf && state.showThumbs) {
+            const cached = state.thumbCache.get(item.index);
+            thumbHtml = `
+              <div data-thumb-slot="${item.index}" class="w-full aspect-[3/4] rounded-lg bg-slate-100 border border-slate-200/80 overflow-hidden mb-2 flex items-center justify-center relative ${isRemoved ? 'opacity-45 grayscale' : ''}">
+                <img data-thumb-page="${item.index}" src="${cached || ''}" alt="${escapeHtml(item.label)}" style="transform: rotate(${item.rotation || 0}deg) ${(item.rotation || 0) % 180 !== 0 ? 'scale(0.74)' : ''};" class="${cached ? '' : 'hidden'} w-full h-full object-contain bg-white transition-transform duration-150" />
+                <span data-thumb-placeholder class="${cached ? 'hidden' : ''} text-[10px] text-slate-400">Preview...</span>
+              </div>
+            `;
+          }
+
+          const pdfControls = isPdf
+            ? `
+              <div class="flex items-center justify-between gap-1 mt-2 pt-2 border-t border-slate-100">
+                <button type="button" data-action="move-left" data-pos="${pos}" ${pos === 0 || state.isBusy ? 'disabled' : ''} title="Move left" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 disabled:opacity-35">←</button>
+                <button type="button" data-action="rotate" data-pos="${pos}" ${state.isBusy ? 'disabled' : ''} title="Rotate 90°" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-[11px] font-semibold text-indigo-700 disabled:opacity-35">↻ ${item.rotation ? item.rotation + '°' : '90°'}</button>
+                <button type="button" data-action="move-right" data-pos="${pos}" ${pos === state.items.length - 1 || state.isBusy ? 'disabled' : ''} title="Move right" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 disabled:opacity-35">→</button>
+              </div>
+            `
+            : '';
+
+          card.innerHTML = `
+            <button type="button" data-action="toggle-remove" data-page="${item.index}" ${state.isBusy ? 'disabled' : ''} class="w-full text-center flex flex-col items-center">
+              <span class="text-[10px] font-semibold uppercase tracking-wider mb-1 ${isRemoved ? 'text-rose-600' : 'text-emerald-600'}">
+                ${isRemoved ? 'Remove' : 'Keep'}
+              </span>
+              ${thumbHtml}
+              <span class="text-xs font-bold ${isRemoved ? 'line-through opacity-75' : ''}">
+                ${escapeHtml(item.label)}
+              </span>
+              ${item.subtitle ? `<span class="text-[10px] text-slate-500 truncate max-w-full mt-0.5">${escapeHtml(item.subtitle)}</span>` : ''}
+            </button>
+            ${pdfControls}
+          `;
+          frag.appendChild(card);
+        });
+        el.pageGrid.appendChild(frag);
+        el.pageGrid.scrollTop = prevGridScroll;
+        if (isPdf && state.showThumbs) observeVisibleThumbs();
+      } else {
+        if (fmt === 'docx' || fmt === 'xlsx') {
+          el.noRemovalText.textContent = `${fmt.toUpperCase()} files don't have fixed pages like PDFs (Word and Excel reflow pages dynamically). DocShrink still shrinks embedded images and repacks at maximum compression.`;
+        } else if (fmt === 'image') {
+          el.noRemovalText.textContent = 'Single image loaded — adjust quality, max width, format, or grayscale above and click Compress & Download.';
+        } else {
+          el.noRemovalText.textContent = 'This file format does not have discrete pages. DocShrink will pack it into a high-compression .zip archive.';
+        }
+      }
+
+      if (hasSelectableUnits && keptCount === 0) {
+        el.buildPdfBtn.disabled = true;
+        el.actionHint.textContent = 'You marked everything for removal — keep at least 1 item to save.';
+        el.actionHint.className = 'text-xs text-rose-600 font-medium';
+      } else {
+        el.buildPdfBtn.disabled = state.isBusy;
+        el.actionHint.className = 'text-xs text-slate-500';
+        if (isPdf) {
+          const modeSummary = state.mode === 'deep'
+            ? `Deep Compress (${state.dpi} DPI, ${state.quality}% JPEG${state.grayscale ? ', Grayscale' : ''})`
+            : 'Fast Lossless Trim';
+          el.actionHint.textContent = `${modeSummary} • Keeping ${keptCount} of ${state.items.length} pages.`;
+        } else if (fmt === 'epub' || fmt === 'pptx') {
+          el.actionHint.textContent = `Keeping ${keptCount} of ${state.items.length} ${fmt === 'epub' ? 'chapters' : 'slides'} + compressing ${state.embeddedImageCount} embedded images.`;
+        } else if (fmt === 'docx' || fmt === 'xlsx') {
+          el.actionHint.textContent = `Compressing ${state.embeddedImageCount} embedded images + maximum DEFLATE archive compression.`;
+        } else if (fmt === 'image') {
+          el.actionHint.textContent = `Exporting at ${state.quality}% quality, max ${state.maxWidth} px wide.`;
+        } else {
+          el.actionHint.textContent = 'Compressing file into a standard .zip archive (Level 9).';
+        }
+      }
+
+      if (!state.isBusy) {
+        el.buildPdfBtnText.textContent = isPdf && state.outputMode !== 'single'
+          ? 'Split & Download .ZIP'
+          : isPdf && state.mode === 'trim'
+          ? 'Build & Download Trimmed PDF'
+          : isGenericZip
+            ? 'Compress to .ZIP & Download'
+            : `Compress & Download ${fmt === 'image' ? 'Image' : fmt.toUpperCase()}`;
+      }
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 9. RANGE PARSER & SINGLE FILE PROCESSORS
+    // =========================================================================
+    function applyRangeInput() {
+      const total = state.items.length;
+      if (total === 0) return;
+      const raw = el.rangeInput.value.trim();
+      if (!raw) {
+        showStatus('Type numbers like "2" or "1, 3-5" first.', 'info');
+        return;
+      }
+
+      const parts = raw.split(',');
+      let added = 0;
+      for (const part of parts) {
+        const cleaned = part.trim();
+        if (!cleaned) continue;
+        if (cleaned.includes('-')) {
+          const bounds = cleaned.split('-').map((x) => x.trim());
+          if (bounds.length !== 2 || !/^\d+$/.test(bounds[0]) || !/^\d+$/.test(bounds[1])) {
+            showStatus(`Invalid range "${cleaned}". Use whole numbers like "2-5".`, 'error');
+            return;
+          }
+          const start = Number(bounds[0]);
+          const end = Number(bounds[1]);
+          if (start < 1 || end > total || start > end) {
+            showStatus(`Invalid range "${cleaned}". Use numbers between 1 and ${total}.`, 'error');
+            return;
+          }
+          for (let p = start; p <= end; p++) { if (!state.removedItems.has(p)) { state.removedItems.add(p); added++; } }
+        } else {
+          if (!/^\d+$/.test(cleaned)) {
+            showStatus(`Invalid page number "${cleaned}". Use whole numbers between 1 and ${total}.`, 'error');
+            return;
+          }
+          const num = Number(cleaned);
+          if (num < 1 || num > total) {
+            showStatus(`Item "${cleaned}" is out of range (1 to ${total}).`, 'error');
+            return;
+          }
+          if (!state.removedItems.has(num)) { state.removedItems.add(num); added++; }
+        }
+      }
+
+      hideStatus();
+      renderWorkspace();
+      if (added > 0) showStatus(`Marked ${added} item${added === 1 ? '' : 's'} for removal.`, 'info');
+      else showStatus('Those items were already marked for removal.', 'info');
+    }
+
+    // NEW (v6): Trim to Keep Range - keep only [from..to], remove everything else.
+    function applyTrimRange() {
+      const total = state.items.length;
+      if (!total) return;
+      const from = parseInt(el.trimFromInput.value, 10);
+      const to = parseInt(el.trimToInput.value, 10);
+      if (!Number.isFinite(from) || !Number.isFinite(to) || from < 1 || to > total || from > to) {
+        showStatus(`Enter a valid keep range between 1 and ${total} (From must be ≤ To).`, 'error');
+        return;
+      }
+      const next = new Set();
+      for (const item of state.items) {
+        if (item.index < from || item.index > to) next.add(item.index);
+      }
+      if (next.size >= total) { showStatus('That range keeps nothing - check the numbers.', 'error'); return; }
+      state.removedItems = next;
+      renderWorkspace();
+      showStatus(`Trimmed: keeping ${to - from + 1} of ${total} (items ${from}–${to}), removing ${next.size}.`, 'success');
+    }
+
+    function selectOddEven(parity) {
+      // parity: 1 = odd item numbers, 0 = even item numbers (by original index)
+      if (!state.items.length) return;
+      for (const item of state.items) {
+        if ((item.index % 2 === 1) === (parity === 1)) state.removedItems.add(item.index);
+      }
+      renderWorkspace();
+      showStatus(parity === 1 ? 'Marked all odd-numbered items for removal.' : 'Marked all even-numbered items for removal.', 'info');
+    }
+
+    function rotateAllPages() {
+      state.items.forEach((it) => { it.rotation = ((it.rotation || 0) + 90) % 360; });
+      renderWorkspace();
+    }
+
+    function applyPageFilter() {
+      const q = (el.pageFilterInput.value || '').trim().toLowerCase();
+      let visible = 0;
+      el.pageGrid.querySelectorAll('[data-search]').forEach((card) => {
+        const show = !q || card.dataset.search.includes(q);
+        card.style.display = show ? '' : 'none';
+        if (show) visible++;
+      });
+      el.pageFilterCount.textContent = q ? `${visible} shown` : '';
+    }
+
+    // NEW (v6): Split kept PDF pages into separate PDFs (lossless, Fast Trim engine).
+    async function processPdfSplit() {
+      const keptItems = state.items.filter((it) => !state.removedItems.has(it.index));
+      const baseName = state.fileName.replace(/\.pdf$/i, '');
+      const rawBuf = await state.file.arrayBuffer();
+      const sourcePdf = await window.PDFLib.PDFDocument.load(new Uint8Array(rawBuf));
+      const zip = new window.JSZip();
+      const groups = [];
+      if (state.outputMode === 'split-pages') {
+        keptItems.forEach((it) => groups.push([it]));
+      } else {
+        const size = Math.max(1, state.chunkSize || 50);
+        for (let i = 0; i < keptItems.length; i += size) groups.push(keptItems.slice(i, i + size));
+      }
+      for (let g = 0; g < groups.length; g++) {
+        if (state.cancelRequested) throw new Error('CANCELLED_BY_USER');
+        const group = groups[g];
+        updateProgress(`Splitting: file ${g + 1} of ${groups.length}...`, (g / Math.max(1, groups.length)) * 92, `Pages ${group[0].index}–${group[group.length - 1].index}`);
+        const out = await window.PDFLib.PDFDocument.create();
+        const copied = await out.copyPages(sourcePdf, group.map((it) => it.index - 1));
+        copied.forEach((pg, i) => {
+          const extraRot = group[i].rotation || 0;
+          if (extraRot) pg.setRotation(window.PDFLib.degrees(((pg.getRotation().angle || 0) + extraRot) % 360));
+          out.addPage(pg);
+        });
+        if (state.pdfTitle) out.setTitle(state.pdfTitle);
+        const bytes = await out.save({ useObjectStreams: true });
+        const label = group.length === 1
+          ? `${baseName}-page-${String(group[0].index).padStart(3, '0')}.pdf`
+          : `${baseName}-pages-${group[0].index}-${group[group.length - 1].index}.pdf`;
+        zip.file(label, bytes);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      updateProgress('Packing split files into .zip...', 96, `${groups.length} PDF files`);
+      const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 } });
+      return { blob: zipBlob, downloadName: `${baseName}-split.zip`, summary: `${groups.length} PDF files from ${keptItems.length} kept pages` };
+    }
+
+    // NEW (v6): Merge all PDFs in the batch queue into one lossless PDF, in queue order.
+    async function runMergePdfs() {
+      const pdfItems = state.batchQueue.filter((i) => i.format === 'pdf');
+      if (pdfItems.length < 2 || state.batchBusy) { showStatus('Add at least 2 PDF files to the queue to merge them.', 'info'); return; }
+      state.batchBusy = true;
+      el.batchProgressPanel.classList.remove('hidden');
+      try {
+        const merged = await window.PDFLib.PDFDocument.create();
+        for (let i = 0; i < pdfItems.length; i++) {
+          el.batchProgressLabel.textContent = `Merging ${i + 1} of ${pdfItems.length}: ${pdfItems[i].file.name}`;
+          const pct = Math.round((i / pdfItems.length) * 90);
+          el.batchProgressPct.textContent = pct + '%';
+          el.batchProgressBar.style.width = pct + '%';
+          const src = await window.PDFLib.PDFDocument.load(new Uint8Array(await pdfItems[i].file.arrayBuffer()));
+          const pages = await merged.copyPages(src, src.getPageIndices());
+          pages.forEach((pg) => merged.addPage(pg));
+        }
+        el.batchProgressPct.textContent = '100%';
+        el.batchProgressBar.style.width = '100%';
+        const bytes = await merged.save({ useObjectStreams: true });
+        const blob = new Blob([bytes], { type: 'application/pdf' });
+        triggerDownload(blob, 'docshrink-merged.pdf');
+        showStatus(`Merged ${pdfItems.length} PDFs into docshrink-merged.pdf (${formatBytes(blob.size)}).`, 'success');
+      } catch (err) {
+        showStatus('Could not merge those PDFs. One of them may be password-protected or corrupted.', 'error');
+      } finally {
+        state.batchBusy = false;
+        el.batchProgressPanel.classList.add('hidden');
+        renderBatchQueue();
+      }
+    }
+
+    function updateProgress(label, pct, hint) {
+      el.progressPanel.classList.remove('hidden');
+      el.progressLabel.textContent = label;
+      el.progressStats.textContent = `${Math.min(100, Math.max(0, Math.round(pct)))}%`;
+      el.progressBar.style.width = `${Math.min(100, Math.max(0, Math.round(pct)))}%`;
+      if (hint) el.progressSizeHint.textContent = hint;
+    }
+
+    async function processPdf() {
+      // Uses state.items order + per-item rotation!
+      const keptItems = state.items.filter((it) => !state.removedItems.has(it.index));
+      const baseName = state.fileName.replace(/\.pdf$/i, '');
+
+      if (state.mode === 'trim') {
+        const rawBuf = await state.file.arrayBuffer();
+        const sourcePdf = await window.PDFLib.PDFDocument.load(new Uint8Array(rawBuf));
+        const outputPdf = await window.PDFLib.PDFDocument.create();
+        const copiedPages = await outputPdf.copyPages(sourcePdf, keptItems.map((it) => it.index - 1));
+        copiedPages.forEach((page, i) => {
+          const extraRot = keptItems[i].rotation || 0;
+          if (extraRot !== 0) {
+            const currentRot = page.getRotation().angle || 0;
+            page.setRotation(window.PDFLib.degrees((currentRot + extraRot) % 360));
+          }
+          outputPdf.addPage(page);
+        });
+        try {
+          const srcTitle = sourcePdf.getTitle(); const srcAuthor = sourcePdf.getAuthor();
+          if (state.pdfTitle) outputPdf.setTitle(state.pdfTitle); else if (srcTitle) outputPdf.setTitle(srcTitle);
+          if (srcAuthor) outputPdf.setAuthor(srcAuthor);
+        } catch (e) {}
+        const outputBytes = await outputPdf.save({ useObjectStreams: true });
+        return {
+          blob: new Blob([outputBytes], { type: 'application/pdf' }),
+          downloadName: `${baseName}-trimmed.pdf`,
+          summary: `${keptItems.length} of ${state.items.length} pages kept`
+        };
+      }
+
+      // Close thumbnail proxy so large PDFs do not hold two pdf.js instances in RAM
+      if (state.thumbPdfProxy) {
+        try { await state.thumbPdfProxy.destroy(); } catch (e) {}
+        state.thumbPdfProxy = null;
+      }
+      updateProgress('Opening PDF stream...', 0, 'Live compressed data: 0 KB');
+      const pdfProxy = await window.pdfjsLib.getDocument({
+        url: state.objectUrl,
+        disableAutoFetch: true,
+        disableStream: false
+      }).promise;
+      const outputPdf = await window.PDFLib.PDFDocument.create();
+      const workCanvas = document.createElement('canvas');
+      const workCtx = workCanvas.getContext('2d', { willReadFrequently: state.grayscale });
+
+      const scale = state.dpi / 72;
+      const qualityRatio = state.quality / 100;
+      const origAvgPageBytes = state.items.length > 0 ? (state.fileSize / state.items.length) : state.fileSize;
+      const explicitTargetMb = parseFloat(el.targetMbInput.value);
+      let maxPageBytes = null;
+      if (state.smartSizeGuard) {
+        if (Number.isFinite(explicitTargetMb) && explicitTargetMb > 0) {
+          maxPageBytes = Math.max(14 * 1024, (explicitTargetMb * 1024 * 1024 * 0.92) / keptItems.length);
+        } else {
+          const factor = state.activePreset === 'strong' ? 0.50 : state.activePreset === 'light' ? 0.80 : 0.65;
+          maxPageBytes = Math.max(16 * 1024, origAvgPageBytes * factor);
+        }
+      }
+
+      let runningBytes = 0;
+
+      try {
+        for (let idx = 0; idx < keptItems.length; idx++) {
+          if (state.cancelRequested) throw new Error('CANCELLED_BY_USER');
+          const item = keptItems[idx];
+          const extraRot = item.rotation || 0;
+          updateProgress(
+            `Compressing page ${idx + 1} of ${keptItems.length} (PDF page ${item.index})...`,
+            (idx / keptItems.length) * 95,
+            `Live compressed data: ~${formatBytes(runningBytes)}`
+          );
+
+          const page = await pdfProxy.getPage(item.index);
+          const baseViewport = page.getViewport({ scale: 1, rotation: (page.rotate + extraRot) % 360 });
+          const renderViewport = page.getViewport({ scale, rotation: (page.rotate + extraRot) % 360 });
+
+          workCanvas.width = Math.max(1, Math.floor(renderViewport.width));
+          workCanvas.height = Math.max(1, Math.floor(renderViewport.height));
+          workCtx.fillStyle = '#ffffff';
+          workCtx.fillRect(0, 0, workCanvas.width, workCanvas.height);
+
+          await page.render({ canvasContext: workCtx, viewport: renderViewport }).promise;
+          if (state.grayscale) applyGrayscaleToCanvas(workCtx, workCanvas.width, workCanvas.height);
+
+          const jpegBlob = state.smartSizeGuard
+            ? await encodePageWithinBudget(workCanvas, qualityRatio, maxPageBytes, state.grayscale)
+            : await canvasToBlob(workCanvas, 'image/jpeg', qualityRatio);
+          const jpegBytes = new Uint8Array(await jpegBlob.arrayBuffer());
+          runningBytes += jpegBytes.length;
+
+          page.cleanup();
+          if ((idx + 1) % 20 === 0 && typeof pdfProxy.cleanup === 'function') {
+            pdfProxy.cleanup();
+          }
+          workCanvas.width = 0;
+          workCanvas.height = 0;
+
+          const jpgImage = await outputPdf.embedJpg(jpegBytes);
+          const outPage = outputPdf.addPage([baseViewport.width, baseViewport.height]);
+          outPage.drawImage(jpgImage, { x: 0, y: 0, width: baseViewport.width, height: baseViewport.height });
+
+          await new Promise((r) => setTimeout(r, 0));
+        }
+
+        updateProgress('Finalizing compressed PDF...', 97, `Live compressed data: ~${formatBytes(runningBytes)}`);
+        if (state.pdfTitle) { try { outputPdf.setTitle(state.pdfTitle); } catch (e) {} }
+        const compressedBytes = await outputPdf.save({ useObjectStreams: true });
+        let finalBlob = new Blob([compressedBytes], { type: 'application/pdf' });
+        let summaryNote = `${keptItems.length} of ${state.items.length} pages kept`;
+
+        // Hard Never-Inflate Safety Guard: if rasterized PDF is still larger than original, compare with lossless trim
+        const expectedCeiling = state.fileSize * (keptItems.length / Math.max(1, state.items.length));
+        if (state.smartSizeGuard && finalBlob.size >= expectedCeiling) {
+          updateProgress('Preventing bloat — checking lossless version...', 99, 'Comparing sizes...');
+          try {
+            const rawBuf = await state.file.arrayBuffer();
+            const sourcePdf = await window.PDFLib.PDFDocument.load(new Uint8Array(rawBuf));
+            const losslessPdf = await window.PDFLib.PDFDocument.create();
+            const copied = await losslessPdf.copyPages(sourcePdf, keptItems.map((it) => it.index - 1));
+            copied.forEach((pg, i) => {
+              const extraRot = keptItems[i].rotation || 0;
+              if (extraRot !== 0) {
+                const curRot = pg.getRotation().angle || 0;
+                pg.setRotation(window.PDFLib.degrees((curRot + extraRot) % 360));
+              }
+              losslessPdf.addPage(pg);
+            });
+            const losslessBytes = await losslessPdf.save({ useObjectStreams: true });
+            if (losslessBytes.length < finalBlob.size) {
+              finalBlob = new Blob([losslessBytes], { type: 'application/pdf' });
+              summaryNote += ' • Lossless kept (already tightly compressed)';
+            }
+          } catch (fallbackErr) {
+            // If original is too large for pdf-lib fallback and no edits were made, keep original blob
+            const noEdits = keptItems.length === state.items.length && keptItems.every((it, idx) => it.index === idx + 1 && !it.rotation);
+            if (noEdits && state.fileSize < finalBlob.size) {
+              finalBlob = state.file;
+              summaryNote += ' • Original kept (already smallest)';
+            }
+          }
+        }
+
+        return {
+          blob: finalBlob,
+          downloadName: `${baseName}-compressed.pdf`,
+          summary: summaryNote
+        };
+      } finally {
+        workCanvas.width = 0;
+        workCanvas.height = 0;
+        await pdfProxy.destroy();
+      }
+    }
+
+    async function compressZipDocBlob(file, fmt, quality, maxWidth, grayscale, items = [], removedSet = new Set(), epubOpfPath = '', onProgress = null) {
+      const zip = await window.JSZip.loadAsync(file);
+
+      if (fmt === 'epub' && removedSet.size > 0 && epubOpfPath && zip.file(epubOpfPath)) {
+        const opfDoc = new DOMParser().parseFromString(await zip.file(epubOpfPath).async('text'), 'application/xml');
+        const removedIds = new Set();
+        for (const item of items) {
+          if (removedSet.has(item.index) && item.meta) {
+            removedIds.add(item.meta.idref);
+            if (item.meta.fullPath && zip.file(item.meta.fullPath)) zip.remove(item.meta.fullPath);
+          }
+        }
+        xmlByLocalName(opfDoc, 'itemref').forEach((ref) => { if (removedIds.has(ref.getAttribute('idref'))) ref.parentNode.removeChild(ref); });
+        xmlByLocalName(opfDoc, 'item').forEach((item) => { if (removedIds.has(item.getAttribute('id'))) item.parentNode.removeChild(item); });
+        zip.file(epubOpfPath, new XMLSerializer().serializeToString(opfDoc));
+        // FIX (v6): also strip links to removed chapters from the EPUB navigation
+        // (nav.xhtml) and NCX (toc.ncx), otherwise readers show dead links / errors.
+        const removedFiles = new Set();
+        for (const item of items) if (removedSet.has(item.index) && item.meta && item.meta.fullPath) removedFiles.add(item.meta.fullPath.split('/').pop());
+        if (removedFiles.size) {
+          const navCandidates = [];
+          zip.forEach((relPath, entry) => { if (!entry.dir && /(nav\.x?html|toc\.ncx)$/i.test(relPath)) navCandidates.push(relPath); });
+          for (const navPath of navCandidates) {
+            try {
+              let text = await zip.file(navPath).async('text');
+              const before = text;
+              for (const fname of removedFiles) {
+                const esc = fname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                text = text.replace(new RegExp('<li[^>]*>\\s*<a[^>]*href="[^"]*' + esc + '[^"]*"[^>]*>[^<]*</a>\\s*</li>', 'gi'), '');
+                text = text.replace(new RegExp('<a[^>]*href="[^"]*' + esc + '[^"]*"[^>]*>[^<]*</a>', 'gi'), '');
+                text = text.replace(new RegExp('<navPoint[^>]*>(?:(?!</navPoint>)[\\s\\S])*?' + esc + '[\\s\\S]*?</navPoint>', 'gi'), '');
+                text = text.replace(new RegExp('<content[^>]*src="[^"]*' + esc + '[^"]*"[^>]*/>', 'gi'), '');
+              }
+              if (text !== before) zip.file(navPath, text);
+            } catch (e) {}
+          }
+        }
+      } else if (fmt === 'pptx' && removedSet.size > 0) {
+        const presFile = zip.file('ppt/presentation.xml');
+        const relsFile = zip.file('ppt/_rels/presentation.xml.rels');
+        if (presFile && relsFile) {
+          const presDoc = new DOMParser().parseFromString(await presFile.async('text'), 'application/xml');
+          const relsDoc = new DOMParser().parseFromString(await relsFile.async('text'), 'application/xml');
+          const removedRIds = new Set();
+          for (const item of items) {
+            if (removedSet.has(item.index) && item.meta) {
+              removedRIds.add(item.meta.rId);
+              if (item.meta.slidePath && zip.file(item.meta.slidePath)) {
+                zip.remove(item.meta.slidePath);
+                const relsPath = item.meta.slidePath.replace(/([^/]+)$/, '_rels/$1.rels');
+                if (zip.file(relsPath)) zip.remove(relsPath);
+              }
+            }
+          }
+          Array.from(presDoc.getElementsByTagName('*')).filter((n) => n.localName === 'sldId').forEach((node) => {
+            const rId = node.getAttribute('r:id') || node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || '';
+            if (removedRIds.has(rId) && node.parentNode) node.parentNode.removeChild(node);
+          });
+          relsDoc.querySelectorAll('Relationship').forEach((r) => {
+            if (removedRIds.has(r.getAttribute('Id')) && r.parentNode) r.parentNode.removeChild(r);
+          });
+          zip.file('ppt/presentation.xml', new XMLSerializer().serializeToString(presDoc));
+          zip.file('ppt/_rels/presentation.xml.rels', new XMLSerializer().serializeToString(relsDoc));
+          // FIX (v6): remove the removed slides from [Content_Types].xml too,
+          // otherwise PowerPoint flags the file as needing repair on open.
+          const ctFile = zip.file('[Content_Types].xml');
+          if (ctFile) {
+            try {
+              const ctDoc = new DOMParser().parseFromString(await ctFile.async('text'), 'application/xml');
+              const removedParts = new Set();
+              for (const item of items) if (removedSet.has(item.index) && item.meta && item.meta.slidePath) removedParts.add('/' + item.meta.slidePath);
+              xmlByLocalName(ctDoc, 'Override').forEach((o) => { if (removedParts.has(o.getAttribute('PartName')) && o.parentNode) o.parentNode.removeChild(o); });
+              zip.file('[Content_Types].xml', new XMLSerializer().serializeToString(ctDoc));
+            } catch (e) {}
+          }
+        }
+      }
+
+      const imageEntries = [];
+      zip.forEach((relPath, entry) => { if (!entry.dir && isRasterImagePath(relPath)) imageEntries.push({ relPath, entry }); });
+      const qualityRatio = quality / 100;
+      let compressedImgs = 0;
+
+      for (let i = 0; i < imageEntries.length; i++) {
+        if (state.cancelRequested || state.batchCancelRequested) throw new Error('CANCELLED_BY_USER');
+        const { relPath, entry } = imageEntries[i];
+        if (onProgress) onProgress(`Compressing embedded image ${i + 1} of ${imageEntries.length}...`, 10 + (i / Math.max(1, imageEntries.length)) * 65, relPath.split('/').pop());
+        try {
+          if (/\.gif$/i.test(relPath)) continue; // keep (possibly animated) GIFs untouched
+          const origBuf = await entry.async('arraybuffer');
+          const srcMime = imageMimeForPath(relPath);
+          const isPng = srcMime === 'image/png';
+          const origBlob = new Blob([origBuf], { type: srcMime });
+          const outBlob = await recompressImageBlob(origBlob, maxWidth, qualityRatio, isPng ? 'image/png' : 'image/jpeg', grayscale);
+          if (outBlob.size < origBuf.byteLength) {
+            zip.file(relPath, await outBlob.arrayBuffer());
+            compressedImgs++;
+          }
+        } catch (imgErr) {}
+        await new Promise((r) => setTimeout(r, 0));
+      }
+
+      if (onProgress) onProgress(`Repacking ${fmt.toUpperCase()}...`, 80, `${compressedImgs} embedded images shrunk`);
+      // EPUB 3.0 spec requires 'mimetype' to be the first entry and stored uncompressed (STORE)
+      let finalZip = zip;
+      if (fmt === 'epub' && zip.file('mimetype')) {
+        finalZip = new window.JSZip();
+        const mimeText = await zip.file('mimetype').async('uint8array');
+        finalZip.file('mimetype', mimeText, { compression: 'STORE' });
+        const entries = [];
+        zip.forEach((relPath, entry) => {
+          if (!entry.dir && relPath !== 'mimetype') entries.push({ relPath, entry });
+        });
+        for (const item of entries) {
+          finalZip.file(item.relPath, await item.entry.async('uint8array'), { compression: 'DEFLATE', compressionOptions: { level: 9 } });
+        }
+      }
+      const outBlob = await finalZip.generateAsync(
+        { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 }, mimeType: file.type || 'application/octet-stream' },
+        (meta) => {
+          if (state.cancelRequested) throw new Error('CANCELLED_BY_USER');
+          if (onProgress) onProgress(`Repacking ${fmt.toUpperCase()}...`, 80 + meta.percent * 0.2, `Writing archive (${Math.round(meta.percent)}%)`);
+        }
+      );
+      // Never return a larger archive if no chapters/slides were removed
+      const finalOutBlob = (removedSet.size === 0 && outBlob.size >= file.size) ? file : outBlob;
+      return { outBlob: finalOutBlob, compressedImgs };
+    }
+
+    async function processZipDocument() {
+      const fmt = state.format;
+      updateProgress(`Opening ${fmt.toUpperCase()} package...`, 5, 'Reading internal files...');
+      const { outBlob, compressedImgs } = await compressZipDocBlob(
+        state.file, fmt, state.quality, state.maxWidth, state.grayscale,
+        state.items, state.removedItems, state.epubOpfPath, updateProgress
+      );
+      const dotIdx = state.fileName.lastIndexOf('.');
+      const base = dotIdx > 0 ? state.fileName.slice(0, dotIdx) : state.fileName;
+      const ext = dotIdx > 0 ? state.fileName.slice(dotIdx) : `.${fmt}`;
+      const keptCount = state.items.length - state.removedItems.size;
+      const unitInfo = state.items.length > 0 ? `${keptCount} of ${state.items.length} kept • ` : '';
+      return { blob: outBlob, downloadName: `${base}-compressed${ext}`, summary: `${unitInfo}${compressedImgs} images optimized` };
+    }
+
+    async function processStandaloneImage() {
+      updateProgress('Compressing image...', 40, `Max width ${state.maxWidth} px, ${state.quality}% quality`);
+      const encodedBlob = await recompressImageBlob(state.file, state.maxWidth, state.quality / 100, state.imageOutputMime, state.grayscale);
+      const extMap = { 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/png': '.png' };
+      const dotIdx = state.fileName.lastIndexOf('.');
+      const base = dotIdx > 0 ? state.fileName.slice(0, dotIdx) : state.fileName;
+      const sameMime = state.file.type === state.imageOutputMime && !state.grayscale;
+      const keptOriginal = sameMime && encodedBlob.size >= state.file.size;
+      const finalBlob = keptOriginal ? state.file : encodedBlob;
+      const label = (extMap[state.imageOutputMime] || '.jpg').slice(1).toUpperCase();
+      return {
+        blob: finalBlob,
+        downloadName: `${base}-compressed${extMap[state.imageOutputMime] || '.jpg'}`,
+        summary: keptOriginal ? `Original ${label} kept (already smallest)` : `Exported as ${label}`
+      };
+    }
+
+    async function processGenericZip() {
+      updateProgress('Compressing file into .zip...', 15, 'Applying Level 9 DEFLATE compression...');
+      const zip = new window.JSZip();
+      zip.file(state.fileName, state.file);
+      const outBlob = await zip.generateAsync(
+        { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 } },
+        (meta) => {
+          if (state.cancelRequested) throw new Error('CANCELLED_BY_USER');
+          updateProgress('Compressing into .zip...', 15 + meta.percent * 0.85, `Archive progress: ${Math.round(meta.percent)}%`);
+        }
+      );
+      return { blob: outBlob, downloadName: `${state.fileName}.zip`, summary: 'Lossless ZIP archive (Level 9)' };
+    }
+
+    async function buildAndDownloadFile() {
+      if (!state.file || state.isBusy || state.autoTuning) return;
+      if (state.items.length > 0 && state.removedItems.size >= state.items.length) return;
+
+      state.isBusy = true;
+      state.cancelRequested = false;
+      el.buildPdfBtn.disabled = true;
+      el.buildPdfBtnText.textContent = 'Compressing...';
+      el.resultCard.classList.add('hidden');
+      renderWorkspace();
+
+      try {
+        let result;
+        if (state.format === 'pdf' && state.outputMode !== 'single') result = await processPdfSplit();
+        else if (state.format === 'pdf') result = await processPdf();
+        else if (['epub', 'docx', 'pptx', 'xlsx'].includes(state.format)) result = await processZipDocument();
+        else if (state.format === 'image') result = await processStandaloneImage();
+        else result = await processGenericZip();
+
+        state.lastOutput = { blob: result.blob, size: result.blob.size, downloadName: result.downloadName };
+
+        const originalSize = state.fileSize;
+        const newSize = result.blob.size;
+        const deltaPct = originalSize > 0 ? ((originalSize - newSize) / originalSize) * 100 : 0;
+
+        el.resultFilename.textContent = `${result.downloadName} • ${result.summary}`;
+        el.resultOriginalSize.textContent = formatBytes(originalSize);
+        el.resultNewSize.textContent = formatBytes(newSize);
+        el.resultSaved.textContent = deltaPct >= 0
+          ? `${deltaPct.toFixed(1)}% smaller`
+          : `${Math.abs(deltaPct).toFixed(1)}% larger (try lower quality/size)`;
+        el.resultCard.classList.remove('hidden');
+
+        triggerDownload(result.blob, result.downloadName);
+        showStatus(`Done! Downloaded "${result.downloadName}" (${formatBytes(newSize)}).`, 'success');
+      } catch (err) {
+        if (err && err.message === 'CANCELLED_BY_USER') showStatus('Compression cancelled.', 'info');
+        else showStatus('Could not finish compressing this file. Try a lighter preset or smaller resolution.', 'error');
+      } finally {
+        state.isBusy = false;
+        state.cancelRequested = false;
+        el.progressPanel.classList.add('hidden');
+        renderWorkspace();
+      }
+    }
+
+    // =========================================================================
+    // 10. STEP 5: BATCH QUEUE ENGINE
+    // =========================================================================
+    function addFilesToBatch(fileList) {
+      const files = Array.from(fileList || []);
+      for (const file of files) {
+        state.batchQueue.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          file,
+          format: detectFormat(file.name, file.type),
+          status: 'pending',
+          statusText: 'Ready',
+          newSize: null
+        });
+      }
+      renderBatchQueue();
+    }
+
+    function renderBatchQueue() {
+      const q = state.batchQueue;
+      el.batchCountDisplay.textContent = String(q.length);
+      el.batchClearBtn.disabled = state.batchBusy || q.length === 0;
+      el.batchRunBtn.disabled = state.batchBusy || q.length === 0;
+      el.batchMergeBtn.disabled = state.batchBusy || q.filter((i) => i.format === 'pdf').length < 2;
+
+      document.querySelectorAll('.batch-preset-btn').forEach((btn) => {
+        const active = btn.dataset.batchPreset === state.batchPreset;
+        btn.className = active
+          ? 'batch-preset-btn text-left p-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 transition-colors'
+          : 'batch-preset-btn text-left p-3 rounded-xl border border-slate-200 hover:border-indigo-300 transition-colors';
+      });
+      el.batchGrayscaleToggle.checked = state.batchGrayscale;
+
+      if (q.length === 0) {
+        el.batchList.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">No files in the queue yet. Add files above to get started.</p>';
+        el.batchSummaryHint.textContent = 'Total queued size: 0 KB';
+        return;
+      }
+
+      const totalOrig = q.reduce((acc, item) => acc + item.file.size, 0);
+      const allDone = q.every((item) => item.status === 'done');
+      const totalNew = allDone ? q.reduce((acc, item) => acc + (item.newSize || item.file.size), 0) : null;
+      el.batchSummaryHint.textContent = totalNew !== null
+        ? `Total: ${formatBytes(totalOrig)} → ${formatBytes(totalNew)} (${Math.max(0, ((totalOrig - totalNew) / Math.max(1, totalOrig)) * 100).toFixed(1)}% saved)`
+        : `Total queued size: ${formatBytes(totalOrig)}`;
+
+      el.batchList.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      for (const item of q) {
+        const badgeStyle = item.status === 'done'
+          ? 'bg-emerald-100 text-emerald-800'
+          : item.status === 'working'
+            ? 'bg-indigo-100 text-indigo-800'
+            : item.status === 'error'
+              ? 'bg-rose-100 text-rose-800'
+              : 'bg-slate-100 text-slate-700';
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/60';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(item.file.name)}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(item.format.toUpperCase())} • ${formatBytes(item.file.size)}${item.newSize !== null ? ` → <strong class="text-emerald-700">${formatBytes(item.newSize)}</strong>` : ''}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${badgeStyle}">${escapeHtml(item.statusText)}</span>
+            <button type="button" data-batch-remove="${escapeHtml(item.id)}" ${state.batchBusy ? 'disabled' : ''} class="px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30">✕</button>
+          </div>
+        `;
+        frag.appendChild(row);
+      }
+      el.batchList.appendChild(frag);
+    }
+
+    async function compressSingleFileForBatch(file, fmt, preset, grayscale) {
+      if (fmt === 'pdf') {
+        const objUrl = URL.createObjectURL(file);
+        const proxy = await window.pdfjsLib.getDocument({ url: objUrl, disableAutoFetch: true, disableStream: false }).promise;
+        const outputPdf = await window.PDFLib.PDFDocument.create();
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: grayscale });
+        const origAvg = proxy.numPages > 0 ? file.size / proxy.numPages : file.size;
+        const maxPageBytes = Math.max(16 * 1024, origAvg * 0.65);
+        const effDpi = origAvg < 120 * 1024 ? Math.min(preset.dpi, 90) : preset.dpi;
+        const scale = effDpi / 72;
+        try {
+          for (let p = 1; p <= proxy.numPages; p++) {
+            if (state.batchCancelRequested) throw new Error('CANCELLED_BY_USER');
+            const page = await proxy.getPage(p);
+            const baseVp = page.getViewport({ scale: 1 });
+            const vp = page.getViewport({ scale });
+            canvas.width = Math.max(1, Math.floor(vp.width));
+            canvas.height = Math.max(1, Math.floor(vp.height));
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvasContext: ctx, viewport: vp }).promise;
+            if (grayscale) applyGrayscaleToCanvas(ctx, canvas.width, canvas.height);
+            const jpgBlob = await encodePageWithinBudget(canvas, preset.quality / 100, maxPageBytes, grayscale);
+            const jpgImg = await outputPdf.embedJpg(new Uint8Array(await jpgBlob.arrayBuffer()));
+            const outPage = outputPdf.addPage([baseVp.width, baseVp.height]);
+            outPage.drawImage(jpgImg, { x: 0, y: 0, width: baseVp.width, height: baseVp.height });
+            page.cleanup();
+            if (p % 20 === 0 && typeof proxy.cleanup === 'function') proxy.cleanup();
+            canvas.width = 0;
+            canvas.height = 0;
+            await new Promise((r) => setTimeout(r, 0));
+          }
+          const bytes = await outputPdf.save({ useObjectStreams: true });
+          const outBlob = bytes.length < file.size ? new Blob([bytes], { type: 'application/pdf' }) : file;
+          const base = file.name.replace(/\.pdf$/i, '');
+          return { name: `${base}-compressed.pdf`, blob: outBlob };
+        } finally {
+          canvas.width = 0;
+          canvas.height = 0;
+          await proxy.destroy();
+          URL.revokeObjectURL(objUrl);
+        }
+      }
+
+      if (['epub', 'docx', 'pptx', 'xlsx'].includes(fmt)) {
+        const { outBlob } = await compressZipDocBlob(file, fmt, preset.quality, preset.maxWidth, grayscale);
+        const dotIdx = file.name.lastIndexOf('.');
+        const base = dotIdx > 0 ? file.name.slice(0, dotIdx) : file.name;
+        const ext = dotIdx > 0 ? file.name.slice(dotIdx) : `.${fmt}`;
+        return { name: `${base}-compressed${ext}`, blob: outBlob };
+      }
+
+      if (fmt === 'image') {
+        const outBlob = await recompressImageBlob(file, preset.maxWidth, preset.quality / 100, 'image/jpeg', grayscale);
+        const dotIdx = file.name.lastIndexOf('.');
+        const base = dotIdx > 0 ? file.name.slice(0, dotIdx) : file.name;
+        const keepOrig = !grayscale && file.type === 'image/jpeg' && outBlob.size >= file.size;
+        if (keepOrig) return { name: file.name, blob: file };
+        return { name: `${base}-compressed.jpg`, blob: outBlob };
+      }
+
+      // Other file types go straight into the batch zip with Level 9 DEFLATE
+      return { name: file.name, blob: file };
+    }
+
+    async function runBatchQueue() {
+      if (state.batchBusy || state.batchQueue.length === 0) return;
+      state.batchBusy = true;
+      state.cancelRequested = false;
+      state.batchCancelRequested = false;
+      el.batchRunBtnText.textContent = 'Compressing Batch...';
+      el.batchProgressPanel.classList.remove('hidden');
+      el.batchDownloadAgainBtn.classList.add('hidden');
+      renderBatchQueue();
+
+      const preset = PRESETS[state.batchPreset] || PRESETS.balanced;
+      const bundleZip = new window.JSZip();
+      const usedNames = new Set();
+
+      try {
+        for (let i = 0; i < state.batchQueue.length; i++) {
+          if (state.batchCancelRequested) {
+            showStatus('Batch compression cancelled.', 'info');
+            return;
+          }
+          const item = state.batchQueue[i];
+          item.status = 'working';
+          item.statusText = 'Compressing...';
+          renderBatchQueue();
+
+          el.batchProgressLabel.textContent = `Processing ${i + 1} of ${state.batchQueue.length}: ${item.file.name}`;
+          const pct = Math.round((i / state.batchQueue.length) * 90);
+          el.batchProgressPct.textContent = `${pct}%`;
+          el.batchProgressBar.style.width = `${pct}%`;
+
+          try {
+            const res = await compressSingleFileForBatch(item.file, item.format, preset, state.batchGrayscale);
+            let outName = res.name;
+            let counter = 2;
+            while (usedNames.has(outName)) {
+              const dot = res.name.lastIndexOf('.');
+              outName = dot > 0 ? `${res.name.slice(0, dot)}-${counter}${res.name.slice(dot)}` : `${res.name}-${counter}`;
+              counter++;
+            }
+            usedNames.add(outName);
+            bundleZip.file(outName, res.blob);
+
+            item.status = 'done';
+            item.newSize = res.blob.size;
+            const saved = item.file.size > 0 ? Math.max(0, ((item.file.size - res.blob.size) / item.file.size) * 100) : 0;
+            item.statusText = item.format === 'other' ? 'Packed in ZIP' : `Saved ${saved.toFixed(0)}%`;
+          } catch (err) {
+            if (err && err.message === 'CANCELLED_BY_USER') {
+              item.status = 'pending';
+              item.statusText = 'Cancelled';
+              renderBatchQueue();
+              showStatus('Batch compression cancelled.', 'info');
+              return;
+            }
+            item.status = 'error';
+            item.statusText = 'Skipped (error)';
+          }
+          renderBatchQueue();
+        }
+
+        if (usedNames.size === 0) {
+          showStatus('No files could be compressed in this batch.', 'error');
+          return;
+        }
+
+        el.batchProgressLabel.textContent = 'Creating docshrink-batch.zip...';
+        el.batchProgressPct.textContent = '95%';
+        el.batchProgressBar.style.width = '95%';
+
+        const zipBlob = await bundleZip.generateAsync(
+          { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 } },
+          () => { if (state.batchCancelRequested) throw new Error('CANCELLED_BY_USER'); }
+        );
+        state.batchLastZip = zipBlob;
+        el.batchProgressPct.textContent = '100%';
+        el.batchProgressBar.style.width = '100%';
+        el.batchDownloadAgainBtn.classList.remove('hidden');
+
+        triggerDownload(zipBlob, 'docshrink-batch.zip');
+        showStatus(`Batch complete! Downloaded docshrink-batch.zip (${formatBytes(zipBlob.size)}).`, 'success');
+      } finally {
+        state.batchBusy = false;
+        el.batchRunBtnText.textContent = 'Compress All & Download ZIP';
+        el.batchProgressPanel.classList.add('hidden');
+        renderBatchQueue();
+      }
+    }
+
+    // =========================================================================
+    // 11. EVENT LISTENERS
+    // =========================================================================
+    el.tabSingleBtn.addEventListener('click', () => switchWorkspaceTab('single'));
+    el.tabBatchBtn.addEventListener('click', () => switchWorkspaceTab('batch'));
+
+    el.dismissStatusBtn.addEventListener('click', hideStatus);
+    el.browseBtn.addEventListener('click', (e) => { e.stopPropagation(); el.fileInput.click(); });
+    el.sampleBtn.addEventListener('click', (e) => { e.stopPropagation(); loadSamplePdf(); });
+    el.sampleEpubBtn.addEventListener('click', (e) => { e.stopPropagation(); loadSampleEpub(); });
+    el.dropZone.addEventListener('click', () => el.fileInput.click());
+
+    el.dropZone.addEventListener('dragover', (e) => { e.preventDefault(); el.dropZone.classList.add('drop-active'); });
+    el.dropZone.addEventListener('dragleave', () => el.dropZone.classList.remove('drop-active'));
+    el.dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      el.dropZone.classList.remove('drop-active');
+      if (e.dataTransfer && e.dataTransfer.files) handleFilesInput(e.dataTransfer.files);
+    });
+
+    el.fileInput.addEventListener('click', (e) => e.stopPropagation());
+    el.fileInput.addEventListener('change', (e) => {
+      if (e.target.files) handleFilesInput(e.target.files);
+      el.fileInput.value = '';
+    });
+
+    el.changeFileBtn.addEventListener('click', async () => {
+      if (state.isBusy || state.autoTuning) return;
+      await cleanupThumbnails();
+      cleanupObjectUrl();
+      state.file = null;
+      state.fileName = '';
+      state.fileSize = 0;
+      state.items = [];
+      state.removedItems = new Set();
+      state.lastOutput = null;
+      el.workspaceSection.classList.add('hidden');
+      el.resultCard.classList.add('hidden');
+      el.progressPanel.classList.add('hidden');
+      el.uploadSection.classList.remove('hidden');
+      hideStatus();
+    });
+
+    el.modeDeepBtn.addEventListener('click', () => { if (!state.isBusy) { state.mode = 'deep'; renderWorkspace(); } });
+    el.modeTrimBtn.addEventListener('click', () => { if (!state.isBusy) { state.mode = 'trim'; renderWorkspace(); } });
+
+    el.autoTuneBtn.addEventListener('click', runTargetSizeAutoTuner);
+    el.targetMbInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); runTargetSizeAutoTuner(); }
+    });
+
+    [el.presetStrongBtn, el.presetBalancedBtn, el.presetLightBtn].forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.isBusy) return;
+        const preset = PRESETS[btn.dataset.preset];
+        if (!preset) return;
+        state.activePreset = btn.dataset.preset;
+        state.dpi = preset.dpi;
+        state.quality = preset.quality;
+        state.maxWidth = preset.maxWidth;
+        renderWorkspace();
+      });
+    });
+
+    // FIX (v6): 'input' used to call renderWorkspace(), which rebuilt the whole page
+    // grid and reset the slider mid-drag - dragging felt broken. Now only the label
+    // updates live; the full UI syncs once on 'change' (finger/mouse release).
+    el.qualitySlider.addEventListener('input', (e) => { state.quality = parseInt(e.target.value, 10); state.activePreset = 'custom'; el.qualityValue.textContent = state.quality + '%'; updateActionHintOnly(); });
+    el.dpiSlider.addEventListener('input', (e) => { state.dpi = parseInt(e.target.value, 10); state.activePreset = 'custom'; el.dpiValue.textContent = state.dpi + ' DPI'; updateActionHintOnly(); });
+    el.maxWidthSlider.addEventListener('input', (e) => { state.maxWidth = parseInt(e.target.value, 10); state.activePreset = 'custom'; el.maxWidthValue.textContent = state.maxWidth + ' px'; updateActionHintOnly(); });
+    [el.qualitySlider, el.dpiSlider, el.maxWidthSlider].forEach((sl) => sl.addEventListener('change', () => renderWorkspace()));
+    el.imageFormatSelect.addEventListener('change', (e) => { state.imageOutputMime = e.target.value; renderWorkspace(); });
+    el.grayscaleToggle.addEventListener('change', (e) => { state.grayscale = Boolean(e.target.checked); renderWorkspace(); });
+    el.sizeGuardToggle.addEventListener('change', (e) => { state.smartSizeGuard = Boolean(e.target.checked); renderWorkspace(); });
+    el.showThumbsToggle.addEventListener('change', (e) => { state.showThumbs = Boolean(e.target.checked); renderWorkspace(); });
+
+    el.pageGrid.addEventListener('click', (e) => {
+      if (state.isBusy) return;
+      const actionBtn = e.target.closest('[data-action]');
+      if (!actionBtn) return;
+      const action = actionBtn.dataset.action;
+
+      if (action === 'toggle-remove') {
+        const idx = parseInt(actionBtn.dataset.page, 10);
+        if (state.removedItems.has(idx)) state.removedItems.delete(idx);
+        else state.removedItems.add(idx);
+        renderWorkspace();
+      } else if (action === 'rotate') {
+        const pos = parseInt(actionBtn.dataset.pos, 10);
+        if (state.items[pos]) {
+          state.items[pos].rotation = ((state.items[pos].rotation || 0) + 90) % 360;
+          renderWorkspace();
+        }
+      } else if (action === 'move-left') {
+        const pos = parseInt(actionBtn.dataset.pos, 10);
+        if (pos > 0) {
+          const tmp = state.items[pos - 1];
+          state.items[pos - 1] = state.items[pos];
+          state.items[pos] = tmp;
+          renderWorkspace();
+        }
+      } else if (action === 'move-right') {
+        const pos = parseInt(actionBtn.dataset.pos, 10);
+        if (pos < state.items.length - 1) {
+          const tmp = state.items[pos + 1];
+          state.items[pos + 1] = state.items[pos];
+          state.items[pos] = tmp;
+          renderWorkspace();
+        }
+      }
+    });
+
+    el.resetOrderBtn.addEventListener('click', () => {
+      if (state.isBusy) return;
+      state.items.sort((a, b) => a.index - b.index);
+      state.items.forEach((it) => { it.rotation = 0; });
+      renderWorkspace();
+    });
+
+    el.applyRangeBtn.addEventListener('click', () => { if (!state.isBusy) applyRangeInput(); });
+    el.rangeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !state.isBusy) { e.preventDefault(); applyRangeInput(); } });
+
+    el.keepAllBtn.addEventListener('click', () => {
+      if (state.isBusy) return;
+      state.removedItems.clear();
+      el.rangeInput.value = '';
+      hideStatus();
+      renderWorkspace();
+    });
+
+    el.applyTrimBtn.addEventListener('click', () => { if (!state.isBusy) applyTrimRange(); });
+    [el.trimFromInput, el.trimToInput].forEach((inp) => inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !state.isBusy) { e.preventDefault(); applyTrimRange(); } }));
+    el.selectOddBtn.addEventListener('click', () => { if (!state.isBusy) selectOddEven(1); });
+    el.selectEvenBtn.addEventListener('click', () => { if (!state.isBusy) selectOddEven(0); });
+    el.rotateAllBtn.addEventListener('click', () => { if (!state.isBusy) rotateAllPages(); });
+    el.pageFilterInput.addEventListener('input', applyPageFilter);
+    el.outputModeSelect.addEventListener('change', (e) => { state.outputMode = e.target.value; renderWorkspace(); });
+    el.chunkSizeInput.addEventListener('input', (e) => { const v = parseInt(e.target.value, 10); state.chunkSize = Number.isFinite(v) && v > 0 ? v : 50; });
+    el.pdfTitleInput.addEventListener('input', (e) => { state.pdfTitle = e.target.value; });
+    el.batchMergeBtn.addEventListener('click', runMergePdfs);
+
+    el.invertSelectionBtn.addEventListener('click', () => {
+      if (state.isBusy) return;
+      const next = new Set();
+      for (const item of state.items) { if (!state.removedItems.has(item.index)) next.add(item.index); }
+      state.removedItems = next;
+      hideStatus();
+      renderWorkspace();
+    });
+
+    el.cancelJobBtn.addEventListener('click', () => {
+      state.cancelRequested = true;
+      el.progressLabel.textContent = 'Cancelling...';
+    });
+
+    el.buildPdfBtn.addEventListener('click', buildAndDownloadFile);
+    el.downloadAgainBtn.addEventListener('click', () => {
+      if (state.lastOutput) triggerDownload(state.lastOutput.blob, state.lastOutput.downloadName);
+    });
+
+    // Batch listeners
+    el.batchBrowseBtn.addEventListener('click', (e) => { e.stopPropagation(); el.batchFileInput.click(); });
+    el.batchDropZone.addEventListener('click', () => el.batchFileInput.click());
+    el.batchDropZone.addEventListener('dragover', (e) => { e.preventDefault(); el.batchDropZone.classList.add('drop-active'); });
+    el.batchDropZone.addEventListener('dragleave', () => el.batchDropZone.classList.remove('drop-active'));
+    el.batchDropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      el.batchDropZone.classList.remove('drop-active');
+      if (e.dataTransfer && e.dataTransfer.files) addFilesToBatch(e.dataTransfer.files);
+    });
+    el.batchFileInput.addEventListener('click', (e) => e.stopPropagation());
+    el.batchFileInput.addEventListener('change', (e) => {
+      if (e.target.files) addFilesToBatch(e.target.files);
+      el.batchFileInput.value = '';
+    });
+
+    document.querySelectorAll('.batch-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.batchBusy) return;
+        state.batchPreset = btn.dataset.batchPreset;
+        renderBatchQueue();
+      });
+    });
+
+    el.batchGrayscaleToggle.addEventListener('change', (e) => {
+      state.batchGrayscale = Boolean(e.target.checked);
+      renderBatchQueue();
+    });
+
+    el.batchList.addEventListener('click', (e) => {
+      if (state.batchBusy) return;
+      const btn = e.target.closest('[data-batch-remove]');
+      if (!btn) return;
+      const id = btn.dataset.batchRemove;
+      state.batchQueue = state.batchQueue.filter((item) => item.id !== id);
+      renderBatchQueue();
+    });
+
+    el.batchClearBtn.addEventListener('click', () => {
+      if (state.batchBusy) return;
+      state.batchQueue = [];
+      state.batchLastZip = null;
+      el.batchDownloadAgainBtn.classList.add('hidden');
+      renderBatchQueue();
+    });
+
+    el.batchCancelBtn.addEventListener('click', () => {
+      state.batchCancelRequested = true;
+      state.cancelRequested = true;
+      el.batchProgressLabel.textContent = 'Cancelling batch...';
+    });
+    el.batchRunBtn.addEventListener('click', runBatchQueue);
+    el.batchDownloadAgainBtn.addEventListener('click', () => {
+      if (state.batchLastZip) triggerDownload(state.batchLastZip, 'docshrink-batch.zip');
+    });
+
+    window.addEventListener('beforeunload', () => {
+      cleanupThumbnails();
+      cleanupObjectUrl();
+    });
+
+    if (window.lucide) window.lucide.createIcons();
+  </script>
+</body>
+</html>

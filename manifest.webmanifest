@@ -1,0 +1,14 @@
+{
+  "name": "DocShrink — Compress, Trim, Split & Merge PDFs and eBooks",
+  "short_name": "DocShrink",
+  "description": "Compress, trim, split and merge PDFs and eBooks — 100% locally in your browser.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#eef2ff",
+  "theme_color": "#4f46e5",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
